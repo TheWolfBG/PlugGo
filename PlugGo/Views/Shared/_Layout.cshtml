@@ -1,51 +1,100 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@using Microsoft.Extensions.Options
+@inject IOptions<PlugGo.GoogleMapsOptions> GoogleMaps
+<!DOCTYPE html>
+<html lang="bg">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - PlugGo</title>
-    <script type="importmap"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] is null ? "PlugGO" : $"{ViewData["Title"]} - PlugGO")</title>
+    <meta name="theme-color" content="#0d6efd" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PlugGo.styles.css" asp-append-version="true" />
+    @RenderSection("Head", required: false)
 </head>
-<body>
+<body class="bg-light">
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">PlugGo</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">PlugGO</a>
+
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                        aria-controls="mainNav" aria-expanded="false" aria-label="Превключи навигация">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")"
+                               asp-controller="Home" asp-action="Index">Начало</a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Map" ? "active" : "")"
+                               asp-controller="Map" asp-action="Index">Карта</a>
+                        </li>
+
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle @(
+                                                               new[] { "ChargingStations", "Connectors", "Reservations", "StationRequests", "UserProfiles" }
+                                                               .Contains(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")
+                                                               ? "active" : ""
+                                                        )"
+                               href="#" id="dataDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                Данни
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" asp-controller="ChargingStations" asp-action="Index">Станции</a></li>
+                                <li><a class="dropdown-item" asp-controller="Connectors" asp-action="Index">Конектори</a></li>
+                                <li><a class="dropdown-item" asp-controller="Reservations" asp-action="Index">Резервации</a></li>
+                                <li><a class="dropdown-item" asp-controller="StationRequests" asp-action="Index">Заявки за станции</a></li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li><a class="dropdown-item" asp-controller="UserProfiles" asp-action="Index">Профили</a></li>
+                            </ul>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Privacy" ? "active" : "")"
+                               asp-controller="Home" asp-action="Privacy">Политика за поверителност</a>
                         </li>
                     </ul>
-                    <partial name="_LoginPartial" />
+
+                    <div class="d-flex">
+                        <partial name="_LoginPartial" />
+                    </div>
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+
+    <div class="container-fluid">
+        <main role="main" class="py-3">
             @RenderBody()
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2025 - PlugGo - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <footer class="border-top bg-white text-muted mt-auto">
+        <div class="container py-3 small d-flex justify-content-between">
+            <span>&copy; @DateTime.Now.Year — PlugGO</span>
+            <span>Данни за местоположения: Google Maps</span>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    @await RenderSectionAsync("Scripts", required: false)
+
+    @{
+        var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+    }
+    @if (string.Equals(ctrl, "Map", StringComparison.OrdinalIgnoreCase))
+    {
+        <script src="https://unpkg.com/@@googlemaps/markerclusterer/dist/index.min.js"></script>
+        <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&libraries=places&callback=initMap"
+                async defer></script>
+    }
+
+    @RenderSection("Scripts", required: false)
 </body>
 </html>

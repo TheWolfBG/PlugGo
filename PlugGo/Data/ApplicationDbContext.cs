@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using PlugGo.Models;
 
 namespace PlugGo.Data
 {
@@ -9,5 +10,12 @@ namespace PlugGo.Data
             : base(options)
         {
         }
+        public DbSet<ChargingStation> ChargingStations { get; set; }
+        public DbSet<Connector> Connectors { get; set; }
+        public DbSet<Reservation> Reservations { get; set; }
+        public DbSet<StationRequest> StationRequests { get; set; }
+        public DbSet<StationStatus> StationStatuses { get; set; }
+        public DbSet<Prediction> Predictions { get; set; }
+        public DbSet<UserProfile> UserProfiles { get; set; }
     }
 }
