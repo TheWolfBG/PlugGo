@@ -17,5 +17,6 @@ namespace PlugGo.Data
         public DbSet<StationStatus> StationStatuses { get; set; }
         public DbSet<Prediction> Predictions { get; set; }
         public DbSet<UserProfile> UserProfiles { get; set; }
+
     }
 }

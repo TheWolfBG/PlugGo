@@ -1,0 +1,490 @@
+﻿@{
+    ViewData["Title"] = "Карта";
+}
+
+<style>
+    .map-toolbar {
+        display: flex;
+        gap: .5rem;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .btn-ghost {
+        border: 1px solid rgba(0,0,0,.08);
+        background: linear-gradient(#fff,#f7f7f7);
+        border-radius: 12px;
+        padding: .45rem .8rem;
+        box-shadow: 0 1px 2px rgba(0,0,0,.06);
+        transition: transform .12s,box-shadow .12s;
+    }
+
+        .btn-ghost:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(0,0,0,.08);
+        }
+
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        font-size: .9rem;
+        color: #57606a;
+        background: #f6f8fa;
+        border: 1px solid #e6e8eb;
+        padding: .3rem .6rem;
+        border-radius: 999px;
+    }
+
+    .spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid #cfd8dc;
+        border-top-color: #12b8a6;
+        border-radius: 50%;
+        animation: spin .8s linear infinite;
+    }
+    @@keyframes spin {
+        to
+
+    {
+        transform: rotate(360deg)
+    }
+
+    }
+
+    #map {
+        height: 70vh;
+        border-radius: 14px;
+        overflow: hidden;
+        cursor: default;
+    }
+
+    .hint {
+        margin: .25rem 0 .5rem;
+        color: #6c757d;
+        font-size: .9rem
+    }
+
+    .crosshair {
+        cursor: crosshair !important
+    }
+</style>
+
+<div class="container py-3">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="mb-0">Зарядни станции</h2>
+        <div class="status-badge">
+            <span class="spinner" style="display:none" id="spin"></span>
+            <span id="statusText">Готово</span>
+        </div>
+    </div>
+
+    <div class="hint" id="httpsHint" style="display:none">
+        За точна геолокация отвори сайта през HTTPS и включи „Precise location“ в браузъра.
+    </div>
+
+    <div class="map-toolbar mb-2">
+        <input id="search-input" class="form-control" placeholder="Търсене на адрес / място (Google Places)" style="max-width:520px">
+        <div style="display:flex;gap:.5rem">
+            <button id="btn-my-location" class="btn-ghost">📍 Моето местоположение</button>
+            <button id="btn-nearest" class="btn-ghost">🔎 Най-близка станция</button>
+            <button id="btn-manual" class="btn-ghost">🎯 Задай ръчно позиция</button>
+            <button id="btn-reset" class="btn-ghost">↺ Ресет към България</button>
+        </div>
+    </div>
+
+    <div id="map"></div>
+</div>
+
+@section Scripts {
+    <script>
+        /* =========================
+           Константи / състояние
+        ========================= */
+        const MIN_ZOOM_TO_SEARCH = 12;
+        const EV_TYPE='electric_vehicle_charging_station';
+        const KW=['заряд','charging','charge','електричес','електромоб',' ev','ev ','plug'];
+
+        let map, places, autocomplete, geocoder, cluster=null;
+        const markersById = new Map();
+        let inflightId = 0, fetching = false;
+        let lastViewport = { center:null, zoom:null };
+
+        let userMarker = null;
+        let userPulseCircle = null;
+        let userAccCircle = null;
+        let manualMode = false;           // включен ли е режим „ръчно задаване“
+        let userOriginSource = 'none';    // 'gps' | 'lastGood' | 'manual'
+
+        let lastGoodFix = null;
+        try { const raw = localStorage.getItem('pluggo:lastGoodFix'); if (raw) lastGoodFix = JSON.parse(raw); } catch{}
+
+        /* =========================
+           UI helpers
+        ========================= */
+        function setBusy(b,t){ fetching=b; document.getElementById('spin').style.display=b?'inline-block':'none'; if(t) document.getElementById('statusText').textContent=t; }
+        function showZoomHint(){ document.getElementById('statusText').textContent = `Увеличете към град (zoom ≥ ${MIN_ZOOM_TO_SEARCH}), за да видите станции.`; }
+        function debounce(fn,d){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), d); }; }
+
+        /* =========================
+           Geo helpers
+        ========================= */
+        function inBounds(bounds, loc){
+          return loc.lat()<=bounds.getNorthEast().lat() && loc.lat()>=bounds.getSouthWest().lat()
+              && loc.lng()<=bounds.getNorthEast().lng() && loc.lng()>=bounds.getSouthWest().lng();
+        }
+        function dist(a,b){const R=6371000,toRad=v=>v*Math.PI/180;const dφ=toRad(b.lat()-a.lat()),dλ=toRad(b.lng()-a.lng());
+          const A=Math.sin(dφ/2)**2+Math.cos(toRad(a.lat()))*Math.cos(toRad(b.lat()))*Math.sin(dλ/2)**2;return 2*R*Math.asin(Math.sqrt(A));}
+        function viewportRadius(b){const c=b.getCenter(),ne=b.getNorthEast(),sw=b.getSouthWest();
+          const nw=new google.maps.LatLng(ne.lat(),sw.lng()),se=new google.maps.LatLng(sw.lat(),ne.lng());
+          return Math.min(Math.max(Math.ceil(Math.max(dist(c,ne),dist(c,sw),dist(c,nw),dist(c,se))*1.05),1500),50000);}
+        function movedMeaningfully(){
+          const b=map.getBounds(); if(!b) return false;
+          if(!lastViewport.center) return true;
+          const moved=dist(lastViewport.center,b.getCenter())>viewportRadius(b)*0.3;
+          return moved || lastViewport.zoom!==map.getZoom();
+        }
+        function rememberViewport(){const b=map.getBounds(); if(!b) return; lastViewport={center:b.getCenter(),zoom:map.getZoom()};}
+
+        /* =========================
+           Pins / clusters
+        ========================= */
+        const pinSvg = (fill='#12b8a6') =>
+          `data:image/svg+xml;utf8,`+encodeURIComponent(`
+          <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 64 64">
+            <defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,.25)"/></filter></defs>
+            <g filter="url(#s)"><path d="M32 60s18-19 18-32A18 18 0 1 0 14 28c0 13 18 32 18 32z" fill="${fill}" stroke="white" stroke-width="2"/><circle cx="32" cy="28" r="7" fill="white"/></g>
+          </svg>`);
+
+        function getOrCreateMarker(place){
+          let m = markersById.get(place.place_id);
+          if (m) return m;
+          m = new google.maps.Marker({
+            position: place.geometry.location,
+            title: place.name,
+            icon:{url:pinSvg('#12b8a6'), scaledSize:new google.maps.Size(36,36), anchor:new google.maps.Point(18,36)},
+            opacity:0, map
+          });
+          requestAnimationFrame(()=>m.setOpacity(1));
+          const addr=place.vicinity||place.formatted_address||'—';
+          const info=new google.maps.InfoWindow({content:`<div style="min-width:240px"><h6 style="margin:0 0 6px 0">${place.name}</h6><div><strong>Адрес:</strong> ${addr}</div><div style="margin-top:6px"><a href="https://www.google.com/maps/place/?q=place_id:${place.place_id}" target="_blank" rel="noopener">Отвори в Google Maps</a></div></div>`});
+          m.addListener('click',()=>info.open({map,anchor:m}));
+          markersById.set(place.place_id,m);
+          return m;
+        }
+        function applyVisibilityFromCache(){ const b=map.getBounds(); if(!b) return; markersById.forEach(m=>{ const vis=inBounds(b,m.getPosition()); if(m.getVisible()!==vis) m.setVisible(vis); }); }
+        function hideAllStationMarkers(){ markersById.forEach(m=>m.setVisible(false)); if (cluster){ cluster.clearMarkers(); cluster.addMarkers(Array.from(markersById.values())); } }
+        function refreshCluster(){
+          if(!cluster){ /* eslint-disable-next-line no-undef */ cluster = new markerClusterer.MarkerClusterer({ map, markers: Array.from(markersById.values()) }); }
+          else { cluster.clearMarkers(); cluster.addMarkers(Array.from(markersById.values())); }
+        }
+
+        /* =========================
+           Places helpers
+        ========================= */
+        function isStrictEV(p){ return Array.isArray(p?.types) && p.types.includes(EV_TYPE); }
+        function looksLikeEV(p){ if(isStrictEV(p)) return true; const hay=((p.name||'')+' '+(p.vicinity||p.formatted_address||'')).toLowerCase(); return KW.some(k=>hay.includes(k)); }
+        function collectAllPages(method, request, onItem, runId){
+          return new Promise(resolve=>{
+            const pile=[];
+            const handler=(results,status,pagination)=>{
+              if(runId!==inflightId) return resolve(pile);
+              if(status===google.maps.places.PlacesServiceStatus.OK && Array.isArray(results)){
+                for(const p of results) onItem(pile,p);
+                if(pagination && pagination.hasNextPage){ setTimeout(()=>pagination.nextPage(),280); return; }
+              }
+              resolve(pile);
+            };
+            method(request, handler);
+          });
+        }
+
+        /* =========================
+           Main search
+        ========================= */
+        function onIdle(){
+          if (map.getZoom() < MIN_ZOOM_TO_SEARCH){
+            showZoomHint();
+            hideAllStationMarkers();
+            return;
+          }
+          if (!movedMeaningfully() && !fetching) { applyVisibilityFromCache(); return; }
+          fetchViewportStrictThenFallback(map.getBounds());
+        }
+        async function fetchViewportStrictThenFallback(bounds){
+          if(fetching) return;
+          setBusy(true,'Търся зарядни…');
+          const runId=++inflightId;
+
+          const center=bounds.getCenter(), radius=viewportRadius(bounds);
+
+          const strict=await collectAllPages(places.nearbySearch.bind(places),
+            {location:center,radius,type:EV_TYPE},
+            (pile,p)=>{ if(p?.geometry?.location && inBounds(bounds,p.geometry.location) && isStrictEV(p)) pile.push(p); },
+            runId
+          );
+
+          let finalList=strict;
+          if(runId===inflightId && finalList.length===0){
+            setBusy(true,'Търся зарядни… (разширено)');
+            const kw=await collectAllPages(places.nearbySearch.bind(places),
+              {location:center,radius,keyword:'EV charging зарядна заряд електромобил'},
+              (pile,p)=>{ if(p?.geometry?.location && inBounds(bounds,p.geometry.location) && looksLikeEV(p)) pile.push(p); },
+              runId
+            );
+            finalList=kw;
+          }
+
+          if(runId!==inflightId){ setBusy(false); return; }
+
+          for(const p of finalList){ const m=getOrCreateMarker(p); m.setMap(map); m.setVisible(true); }
+          applyVisibilityFromCache(); refreshCluster();
+          setBusy(false, finalList.length?`Намерени зарядни: ${finalList.length}`:'Няма зарядни в този изглед.');
+          rememberViewport();
+        }
+
+        /* =========================================================
+           Precise location + reverse geocode + manual override
+        ========================================================= */
+        function rememberGoodFix(pos){
+          lastGoodFix = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || null, ts: Date.now() };
+          try { localStorage.setItem('pluggo:lastGoodFix', JSON.stringify(lastGoodFix)); } catch {}
+        }
+
+        function getUserPositionPrecise({overallBudgetMs=15000, bestWantedAcc=120} = {}) {
+          return new Promise((resolve) => {
+            if (!navigator.geolocation) return resolve(null);
+            let best = null, watchId = null, finished=false;
+            const finish = () => { if (finished) return; finished = true; if (watchId != null) navigator.geolocation.clearWatch(watchId); resolve(best); };
+            const timer = setTimeout(finish, overallBudgetMs);
+            const consider = (pos) => {
+              if (!pos) return;
+              if (!best || (pos.coords.accuracy || Infinity) < (best.coords.accuracy || Infinity)) {
+                best = pos;
+                if ((best.coords.accuracy || Infinity) <= bestWantedAcc) { clearTimeout(timer); finish(); }
+              }
+            };
+            navigator.geolocation.getCurrentPosition(
+              (pos)=>{ consider(pos);
+                watchId = navigator.geolocation.watchPosition((p)=>consider(p), ()=>{}, { enableHighAccuracy:true, maximumAge:0, timeout: overallBudgetMs });
+              },
+              ()=>{ /* ignore */ },
+              { enableHighAccuracy:true, maximumAge:0, timeout: overallBudgetMs }
+            );
+          });
+        }
+
+        // обратен геокод — за да покажем къде те е позиционирал (град/квартал)
+        function reverseGeocode(lat, lng){
+          return new Promise(resolve=>{
+            if (!geocoder) geocoder = new google.maps.Geocoder();
+            geocoder.geocode({ location: {lat, lng} }, (results, status) => {
+              if (status !== 'OK' || !results?.length) return resolve(null);
+              // търсим locality / political
+              const r = results.find(x => x.types?.includes('locality')) || results[0];
+              resolve(r.formatted_address || r.address_components?.[0]?.long_name || null);
+            });
+          });
+        }
+
+        async function showUserOnMap(lat, lng, accMeters = null, sourceLabel = null) {
+          const myPos = { lat, lng };
+
+          const iconSvg = `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="38" height="38">
+              <circle cx="256" cy="150" r="60" fill="#1f8ed4"/>
+              <path d="M256 230c-70 0-126 56-126 126v100h252V356c0-70-56-126-126-126z" fill="#1f8ed4"/>
+            </svg>`;
+
+          if (!userMarker) {
+            userMarker = new google.maps.Marker({
+              position: myPos, map, title: "Ти си тук",
+              icon: { url: "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(iconSvg), scaledSize: new google.maps.Size(38,38), anchor: new google.maps.Point(19,38) },
+              zIndex: 9999, optimized:false
+            });
+          } else {
+            animateMarkerTo(userMarker, myPos, 800);
+          }
+
+          // accuracy circle
+          if (userAccCircle) userAccCircle.setMap(null);
+          if (typeof accMeters === 'number' && isFinite(accMeters) && accMeters > 0) {
+            userAccCircle = new google.maps.Circle({
+              strokeColor: "#1f8ed4", strokeOpacity: 0.25, strokeWeight: 1,
+              fillColor: "#1f8ed4", fillOpacity: 0.10, map, center: myPos, radius: Math.min(accMeters, 3000)
+            });
+          }
+
+          // pulse halo
+          if (userPulseCircle) userPulseCircle.setMap(null);
+          userPulseCircle = new google.maps.Circle({
+            strokeColor: "#1f8ed4", strokeOpacity: 0.35, strokeWeight: 1,
+            fillColor: "#1f8ed4", fillOpacity: 0.15, map, center: myPos, radius: 80
+          });
+          let growDir=1, rNow=80;
+          if (window.__pulseTimer) clearInterval(window.__pulseTimer);
+          window.__pulseTimer = setInterval(()=>{ if (!userPulseCircle) return; rNow += growDir*15; if (rNow>220) growDir=-1; if (rNow<80) growDir=1; userPulseCircle.setRadius(rNow); }, 120);
+
+          // изведи адрес + източник
+          const addr = await reverseGeocode(lat, lng);
+          const accTxt = accMeters ? ` • ±${Math.round(accMeters)} m` : '';
+          const srcTxt = sourceLabel ? ` • ${sourceLabel}` : '';
+          document.getElementById('statusText').textContent = `Твоето място: ${addr || (lat.toFixed(5)+', '+lng.toFixed(5))}${accTxt}${srcTxt}`;
+        }
+
+        function animateMarkerTo(marker, newPosition, duration = 800) {
+          const start = marker.getPosition(), startTime = performance.now();
+          function step(now) {
+            const t = Math.min((now - startTime) / duration, 1);
+            const lat = start.lat() + (newPosition.lat - start.lat()) * t;
+            const lng = start.lng() + (newPosition.lng - start.lng()) * t;
+            marker.setPosition(new google.maps.LatLng(lat, lng));
+            if (t < 1) requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+        }
+
+        /* =========================
+           Buttons
+        ========================= */
+        function locateMe() {
+          if (!navigator.geolocation) { setBusy(false, 'Геолокацията не е налична.'); return; }
+          setBusy(true, 'Откривам твоето местоположение…');
+
+          getUserPositionPrecise().then(async pos=>{
+            if (!pos || !pos.coords) { setBusy(false, 'Няма достъп до точно местоположение.'); return; }
+            const acc = pos.coords.accuracy ?? Infinity;
+
+            if (acc > 3000) {
+              setBusy(false, 'Местоположението е неточно. Активирай „Precise location“.');
+              if (lastGoodFix) {
+                userOriginSource = 'lastGood';
+                await showUserOnMap(lastGoodFix.lat, lastGoodFix.lng, lastGoodFix.accuracy ?? null, '(последен точен)');
+                map.panTo(lastGoodFix); map.setZoom(14);
+              }
+              return;
+            }
+            rememberGoodFix(pos);
+            userOriginSource = 'gps';
+            await showUserOnMap(pos.coords.latitude, pos.coords.longitude, acc, '(GPS)');
+            map.panTo({lat: pos.coords.latitude, lng: pos.coords.longitude});
+            map.setZoom(acc <= 150 ? 16 : 14);
+            setBusy(false, "Твоето местоположение е намерено.");
+          });
+        }
+
+        function findNearestStation(){
+          setBusy(true, 'Търся най-близката станция…');
+
+          (async () => {
+            // origin приоритет: manual → GPS точен → последен добър → център на картата
+            let origin = null;
+
+            if (userMarker && userOriginSource === 'manual') {
+              origin = userMarker.getPosition();
+            } else {
+              const pos = await getUserPositionPrecise();
+              if (pos && pos.coords && (pos.coords.accuracy ?? Infinity) <= 3000) {
+                rememberGoodFix(pos);
+                userOriginSource = 'gps';
+                await showUserOnMap(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy ?? null, '(GPS)');
+                origin = new google.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+              } else if (lastGoodFix) {
+                userOriginSource = 'lastGood';
+                await showUserOnMap(lastGoodFix.lat, lastGoodFix.lng, lastGoodFix.accuracy ?? null, '(последен точен)');
+                origin = new google.maps.LatLng(lastGoodFix.lat, lastGoodFix.lng);
+              } else {
+                origin = map.getCenter();
+              }
+            }
+
+            if (map.getZoom() < 13) { map.setZoom(14); map.panTo(origin); }
+
+            const runId = ++inflightId;
+
+            // Строго по тип
+            const byType = await new Promise(resolve=>{
+              places.nearbySearch(
+                { location: origin, rankBy: google.maps.places.RankBy.DISTANCE, type: EV_TYPE },
+                (res, status)=> resolve(status===google.maps.places.PlacesServiceStatus.OK ? res : [])
+              );
+            });
+            let result = byType.find(isStrictEV) || null;
+
+            if (!result) {
+              const byKw = await new Promise(resolve=>{
+                places.nearbySearch(
+                  { location: origin, rankBy: google.maps.places.RankBy.DISTANCE, keyword: 'EV charging зарядна заряд електромобил' },
+                  (res, status)=> resolve(status===google.maps.places.PlacesServiceStatus.OK ? res.filter(looksLikeEV) : [])
+                );
+              });
+              result = byKw?.[0] || null;
+            }
+
+            if (inflightId !== runId) { setBusy(false); return; }
+
+            if (!result) { setBusy(false, 'Няма намерени станции наблизо.'); return; }
+
+            const m = getOrCreateMarker(result);
+            m.setMap(map); m.setVisible(true);
+            map.panTo(m.getPosition()); map.setZoom(16);
+            google.maps.event.trigger(m, 'click');
+
+            setBusy(false, 'Най-близка станция намерена.');
+          })();
+        }
+
+        function toggleManualMode(){
+          manualMode = !manualMode;
+          document.getElementById('btn-manual').classList.toggle('active', manualMode);
+          document.getElementById('map').classList.toggle('crosshair', manualMode);
+          document.getElementById('statusText').textContent = manualMode
+            ? 'Режим: кликни на картата, за да зададеш твоето място.'
+            : 'Режимът за ръчно задаване е изключен.';
+        }
+
+        /* =========================
+           Init
+        ========================= */
+        function initMap(){
+          if (location.protocol!=='https:' && location.hostname!=='localhost'){
+            document.getElementById('httpsHint').style.display='block';
+          }
+
+          map = new google.maps.Map(document.getElementById('map'), {
+            center:{lat:42.7339,lng:25.4858}, zoom:7,
+            mapTypeControl:false, streetViewControl:false
+          });
+          places = new google.maps.places.PlacesService(map);
+          geocoder = new google.maps.Geocoder();
+
+          autocomplete = new google.maps.places.Autocomplete(document.getElementById('search-input'));
+          autocomplete.addListener('place_changed',()=>{const p=autocomplete.getPlace(); if(p?.geometry){map.panTo(p.geometry.location); map.setZoom(14);}});
+
+          document.getElementById('btn-my-location').addEventListener('click', locateMe);
+          document.getElementById('btn-nearest').addEventListener('click', findNearestStation);
+          document.getElementById('btn-manual').addEventListener('click', toggleManualMode);
+          document.getElementById('btn-reset').addEventListener('click', ()=>{
+            manualMode = false;
+            document.getElementById('map').classList.remove('crosshair');
+            map.setCenter({lat:42.7339,lng:25.4858}); map.setZoom(7); showZoomHint(); hideAllStationMarkers();
+          });
+
+          map.addListener('click', async (e)=>{
+            if (!manualMode) return;
+            const lat = e.latLng.lat(), lng = e.latLng.lng();
+            userOriginSource = 'manual';
+            await showUserOnMap(lat, lng, null, '(ръчно)');
+            map.panTo({lat, lng}); map.setZoom(15);
+            manualMode = false;
+            document.getElementById('map').classList.remove('crosshair');
+          });
+
+          map.addListener('idle', debounce(onIdle, 300));
+          onIdle();
+        }
+
+        window.initMap = initMap;
+    </script>
+}

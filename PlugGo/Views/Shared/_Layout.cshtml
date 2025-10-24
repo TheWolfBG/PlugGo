@@ -91,7 +91,7 @@
     @if (string.Equals(ctrl, "Map", StringComparison.OrdinalIgnoreCase))
     {
         <script src="https://unpkg.com/@@googlemaps/markerclusterer/dist/index.min.js"></script>
-        <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&libraries=places&callback=initMap"
+        <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&libraries=places&callback=initMap"
                 async defer></script>
     }
 
