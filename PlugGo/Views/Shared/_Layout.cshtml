@@ -10,37 +10,55 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PlugGo.styles.css" asp-append-version="true" />
+
+    @* Стилизиране само за началната страница (скрива линията на футъра, прави го прозрачен) *@
+    <style>
+        .home-page footer {
+            border-top: none !important;
+            background: transparent !important;
+        }
+    </style>
+
     @RenderSection("Head", required: false)
 </head>
-<body class="bg-light">
+@{
+        var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+        var action = ViewContext.RouteData.Values["action"]?.ToString();
+        bool isHomeIndex = string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase)
+                                        && string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase);
+}
+<body class="@(isHomeIndex ? "home-page" : "bg-light")">
     <header>
-        <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
-            <div class="container-fluid">
-                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">PlugGO</a>
+        @* Скриваме навигацията само на Home/Index *@
+        @if (!isHomeIndex)
+        {
+            <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+                <div class="container-fluid">
+                    <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">PlugGO</a>
 
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-                        aria-controls="mainNav" aria-expanded="false" aria-label="Превключи навигация">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                            aria-controls="mainNav" aria-expanded="false" aria-label="Превключи навигация">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
 
-                <div class="collapse navbar-collapse" id="mainNav">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                        <li class="nav-item">
-                            <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")"
-                               asp-controller="Home" asp-action="Index">Начало</a>
-                        </li>
+                    <div class="collapse navbar-collapse" id="mainNav">
+                        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                            <li class="nav-item">
+                                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")"
+                                   asp-controller="Home" asp-action="Index">Начало</a>
+                            </li>
 
-                        <li class="nav-item">
-                            <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Map" ? "active" : "")"
-                               asp-controller="Map" asp-action="Index">Карта</a>
-                        </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Map" ? "active" : "")"
+                                   asp-controller="Map" asp-action="Index">Карта</a>
+                            </li>
 
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle @(
-                                                               new[] { "ChargingStations", "Connectors", "Reservations", "StationRequests", "UserProfiles" }
-                                                               .Contains(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")
-                                                               ? "active" : ""
-                                                        )"
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @(
+                                   new[] { "ChargingStations", "Connectors", "Reservations", "StationRequests", "UserProfiles" }
+                                   .Contains(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")
+                                   ? "active" : ""
+                                                                                                                        )"
                                href="#" id="dataDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 Данни
                             </a>
@@ -54,18 +72,19 @@
                             </ul>
                         </li>
 
-                        <li class="nav-item">
-                            <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Privacy" ? "active" : "")"
-                               asp-controller="Home" asp-action="Privacy">Политика за поверителност</a>
-                        </li>
-                    </ul>
+                            <li class="nav-item">
+                                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Privacy" ? "active" : "")"
+                                   asp-controller="Home" asp-action="Privacy">Политика за поверителност</a>
+                            </li>
+                        </ul>
 
-                    <div class="d-flex">
-                        <partial name="_LoginPartial" />
+                        <div class="d-flex">
+                            <partial name="_LoginPartial" />
+                        </div>
                     </div>
                 </div>
-            </div>
-        </nav>
+            </nav>
+                }
     </header>
 
     <div class="container-fluid">
@@ -74,7 +93,8 @@
         </main>
     </div>
 
-    <footer class="border-top bg-white text-muted mt-auto">
+    @* На Home/Index футърът е без бяла линия и фон (виж .home-page в <style> горе) *@
+    <footer class="@(isHomeIndex ? "text-muted mt-auto" : "border-top bg-white text-muted mt-auto")">
         <div class="container py-3 small d-flex justify-content-between">
             <span>&copy; @DateTime.Now.Year — PlugGO</span>
             <span>Данни за местоположения: Google Maps</span>
@@ -85,9 +105,6 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
-    @{
-        var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
-    }
     @if (string.Equals(ctrl, "Map", StringComparison.OrdinalIgnoreCase))
     {
         <script src="https://unpkg.com/@@googlemaps/markerclusterer/dist/index.min.js"></script>
