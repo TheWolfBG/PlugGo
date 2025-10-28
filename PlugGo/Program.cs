@@ -1,10 +1,10 @@
-using Microsoft.AspNetCore.Identity;
+п»їusing Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 
 namespace PlugGo
 {
-    // ? Опция за Google Maps ключа (може и в отделен файл Options/GoogleMapsOptions.cs)
+    // РћРїС†РёСЏ Р·Р° Google Maps РєР»СЋС‡Р°
     public class GoogleMapsOptions
     {
         public string ApiKey { get; set; } = string.Empty;
@@ -12,7 +12,7 @@ namespace PlugGo
 
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -27,14 +27,43 @@ namespace PlugGo
 
             builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-            builder.Services.AddDefaultIdentity<IdentityUser>(options =>
-                    options.SignIn.RequireConfirmedAccount = true)
+            // ============================
+            // Identity + Roles
+            // ============================
+            builder.Services
+                .AddDefaultIdentity<IdentityUser>(options =>
+                {
+                    options.SignIn.RequireConfirmedAccount = false;
+                    options.User.RequireUniqueEmail = true;
+
+                    options.Password.RequiredLength = 6;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireLowercase = true;
+                    options.Password.RequireUppercase = false;
+                    options.Password.RequireNonAlphanumeric = false;
+
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+                })
+                .AddRoles<IdentityRole>() // вњ… Р”РћР‘РђР’Р•РќРћ - Р·Р°РґСЉР»Р¶РёС‚РµР»РЅРѕ Р·Р° Roles
                 .AddEntityFrameworkStores<ApplicationDbContext>();
 
+            // Cookie РЅР°СЃС‚СЂРѕР№РєРё (Login/AccessDenied/Logout)
+            builder.Services.ConfigureApplicationCookie(opt =>
+            {
+                opt.LoginPath = "/Account/Login";
+                opt.LogoutPath = "/Account/Logout";
+                opt.AccessDeniedPath = "/Account/AccessDenied";
+                opt.Cookie.HttpOnly = true;
+                opt.SlidingExpiration = true;
+                opt.ExpireTimeSpan = TimeSpan.FromDays(14);
+            });
+
             builder.Services.AddControllersWithViews();
+            builder.Services.AddRazorPages();
 
             // ============================
-            // Google Maps конфигурация
+            // Google Maps РєРѕРЅС„РёРіСѓСЂР°С†РёСЏ
             // ============================
             builder.Services.Configure<GoogleMapsOptions>(
                 builder.Configuration.GetSection("GoogleMaps"));
@@ -55,32 +84,53 @@ namespace PlugGo
             }
 
             app.UseHttpsRedirection();
-
-            // ? За да зарежда статични файлове от wwwroot (Bootstrap, JS, CSS)
             app.UseStaticFiles();
-
             app.UseRouting();
-
-            // ? Authentication преди Authorization
             app.UseAuthentication();
             app.UseAuthorization();
 
             // ============================
-            // Routing
+            // ROUTING
             // ============================
-
-            // API контролери (например /api/stations)
             app.MapControllers();
 
-            // Default MVC route
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
 
-            // Razor Pages (Identity UI)
             app.MapRazorPages();
 
+            // ============================
+            // ROLE SEEDING (Admin)
+            // ============================
+            await SeedAdminAsync(app);
+
             app.Run();
+        }
+
+        // ============================
+        // AUTO-SEED Р·Р° Admin СЂРѕР»СЏ
+        // ============================
+        private static async Task SeedAdminAsync(IApplicationBuilder app)
+        {
+            using var scope = app.ApplicationServices.CreateScope();
+            var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+
+            const string adminRole = "Admin";
+            const string adminEmail = "teo@aitos.bg"; // СЃРјРµРЅРё РїСЂРё РЅСѓР¶РґР°
+
+            // 1. РЎСЉР·РґР°РІР°РЅРµ РЅР° СЂРѕР»СЏ, Р°РєРѕ Р»РёРїСЃРІР°
+            if (!await roleManager.RoleExistsAsync(adminRole))
+                await roleManager.CreateAsync(new IdentityRole(adminRole));
+
+            // 2. РќР°РјРёСЂР°РЅРµ РЅР° РїРѕС‚СЂРµР±РёС‚РµР»СЏ РїРѕ РёРјРµР№Р»
+            var user = await userManager.FindByEmailAsync(adminEmail);
+            if (user != null && !await userManager.IsInRoleAsync(user, adminRole))
+            {
+                await userManager.AddToRoleAsync(user, adminRole);
+                Console.WriteLine($"вњ… Р РѕР»СЏС‚Р° '{adminRole}' Рµ РґР°РґРµРЅР° РЅР° {adminEmail}");
+            }
         }
     }
 }

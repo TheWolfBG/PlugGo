@@ -22,6 +22,45 @@ namespace PlugGo.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ChargingStation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ConnectorTypesCsv")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("Lat")
+                        .HasColumnType("float");
+
+                    b.Property<double>("Lng")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OpeningHours")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ChargingStations");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -224,42 +263,6 @@ namespace PlugGo.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("PlugGo.Models.ChargingStation", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Address")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<double>("Latitude")
-                        .HasColumnType("float");
-
-                    b.Property<double>("Longitude")
-                        .HasColumnType("float");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("OperatorName")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("ChargingStations");
-                });
-
             modelBuilder.Entity("PlugGo.Models.Connector", b =>
                 {
                     b.Property<int>("Id")
@@ -360,10 +363,20 @@ namespace PlugGo.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("AdminNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ConnectorTypesCsv")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<double>("Lat")
                         .HasColumnType("float");
@@ -375,19 +388,44 @@ namespace PlugGo.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Notes")
+                    b.Property<string>("OpeningHours")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("RequestedByUserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("Id");
 
                     b.ToTable("StationRequests");
+                });
+
+            modelBuilder.Entity("PlugGo.Models.StationRequestPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("StationRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationRequestId");
+
+                    b.ToTable("StationRequestPhotos");
                 });
 
             modelBuilder.Entity("PlugGo.Models.StationStatus", b =>
@@ -496,8 +534,8 @@ namespace PlugGo.Data.Migrations
 
             modelBuilder.Entity("PlugGo.Models.Connector", b =>
                 {
-                    b.HasOne("PlugGo.Models.ChargingStation", "Station")
-                        .WithMany("Connectors")
+                    b.HasOne("ChargingStation", "Station")
+                        .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -507,7 +545,7 @@ namespace PlugGo.Data.Migrations
 
             modelBuilder.Entity("PlugGo.Models.Prediction", b =>
                 {
-                    b.HasOne("PlugGo.Models.ChargingStation", "Station")
+                    b.HasOne("ChargingStation", "Station")
                         .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -518,18 +556,29 @@ namespace PlugGo.Data.Migrations
 
             modelBuilder.Entity("PlugGo.Models.Reservation", b =>
                 {
-                    b.HasOne("PlugGo.Models.ChargingStation", "Station")
+                    b.HasOne("ChargingStation", "Station")
                         .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("PlugGo.Models.StationRequestPhoto", b =>
+                {
+                    b.HasOne("PlugGo.Models.StationRequest", "StationRequest")
+                        .WithMany("Photos")
+                        .HasForeignKey("StationRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StationRequest");
                 });
 
             modelBuilder.Entity("PlugGo.Models.StationStatus", b =>
                 {
-                    b.HasOne("PlugGo.Models.ChargingStation", "Station")
+                    b.HasOne("ChargingStation", "Station")
                         .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -538,9 +587,9 @@ namespace PlugGo.Data.Migrations
                     b.Navigation("Station");
                 });
 
-            modelBuilder.Entity("PlugGo.Models.ChargingStation", b =>
+            modelBuilder.Entity("PlugGo.Models.StationRequest", b =>
                 {
-                    b.Navigation("Connectors");
+                    b.Navigation("Photos");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,68 +1,237 @@
-﻿@model PlugGo.Models.StationRequest
-
+﻿@using Microsoft.Extensions.Options
+@model PlugGo.Models.StationRequestCreateViewModel
+@inject IOptions<PlugGo.GoogleMapsOptions> GoogleMaps
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = "Заяви нова зарядна станция";
 }
 
-<h1>Create</h1>
+<link rel="stylesheet" href="~/css/station-request-create.css" asp-append-version="true" />
 
-<h4>StationRequest</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Create">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="form-group">
-                <label asp-for="RequestedByUserId" class="control-label"></label>
-                <input asp-for="RequestedByUserId" class="form-control" />
-                <span asp-validation-for="RequestedByUserId" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Name" class="control-label"></label>
-                <input asp-for="Name" class="form-control" />
-                <span asp-validation-for="Name" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Address" class="control-label"></label>
-                <input asp-for="Address" class="form-control" />
-                <span asp-validation-for="Address" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Lat" class="control-label"></label>
-                <input asp-for="Lat" class="form-control" />
-                <span asp-validation-for="Lat" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Lng" class="control-label"></label>
-                <input asp-for="Lng" class="form-control" />
-                <span asp-validation-for="Lng" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Notes" class="control-label"></label>
-                <input asp-for="Notes" class="form-control" />
-                <span asp-validation-for="Notes" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Status" class="control-label"></label>
-                <select asp-for="Status" class="form-control"></select>
-                <span asp-validation-for="Status" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="CreatedAt" class="control-label"></label>
-                <input asp-for="CreatedAt" class="form-control" />
-                <span asp-validation-for="CreatedAt" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <input type="submit" value="Create" class="btn btn-primary" />
-            </div>
-        </form>
-    </div>
-</div>
+<div class="container py-3">
+    <h2 class="mb-3">Заяви нова зарядна станция</h2>
 
-<div>
-    <a asp-action="Index">Back to List</a>
+    <form asp-action="Create" method="post" class="card p-3 shadow-sm">
+        @Html.AntiForgeryToken()
+
+        <div class="mb-3">
+            <label class="form-label">Име на станцията</label>
+            <input asp-for="Name" class="form-control" placeholder="Въведи име" />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Описание</label>
+            <textarea asp-for="Description" class="form-control" rows="3" placeholder="Кратко описание, достъп, паркинг и др."></textarea>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Типове конектори</label>
+            <div class="d-flex flex-wrap gap-2">
+                <label class="form-check">
+                    <input class="form-check-input conn" type="checkbox" value="Type 2"> Type 2
+                </label>
+                <label class="form-check">
+                    <input class="form-check-input conn" type="checkbox" value="CCS"> CCS
+                </label>
+                <label class="form-check">
+                    <input class="form-check-input conn" type="checkbox" value="CHAdeMO"> CHAdeMO
+                </label>
+                <label class="form-check">
+                    <input class="form-check-input conn" type="checkbox" value="Schuko"> Schuko
+                </label>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Избери място на картата</label>
+            <div id="sr-map" style="height:400px;border-radius:12px;"></div>
+            <small class="text-muted d-block mt-1">Кликни на картата или натисни бутона, за да избереш място.</small>
+            <button type="button" id="btn-mypos" class="btn btn-outline-secondary btn-sm mt-2">📍 Моето местоположение</button>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Работно време</label>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="sr-247">
+                <label class="form-check-label" for="sr-247">Работи 24/7</label>
+            </div>
+
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Ден</th>
+                        <th>Отворено</th>
+                        <th>От</th>
+                        <th>До</th>
+                    </tr>
+                </thead>
+                <tbody id="sr-hours-body">
+                    @{
+                        string[] days = new[] { "Понеделник", "Вторник", "Сряда", "Четвъртък", "Петък", "Събота", "Неделя" };
+                        string[] keys = new[] { "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
+                        for (int i = 0; i < 7; i++)
+                        {
+                            <tr data-key="@keys[i]">
+                                <td>@days[i]</td>
+                                <td><input type="checkbox" class="form-check-input sr-open"></td>
+                                <td><input type="time" class="form-control form-control-sm sr-open-from" disabled></td>
+                                <td><input type="time" class="form-control form-control-sm sr-open-to" disabled></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary px-4">Изпрати заявката</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Назад</a>
+        </div>
+
+        <input type="hidden" asp-for="Lat" id="Lat" />
+        <input type="hidden" asp-for="Lng" id="Lng" />
+        <input type="hidden" asp-for="ConnectorTypesCsv" id="ConnectorTypesCsv" />
+        <input type="hidden" asp-for="OpeningHours" id="OpeningHours" />
+        <input type="hidden" asp-for="Address" id="Address" />
+    </form>
 </div>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        let map, marker, geocoder;
+
+        // --- помощници за координати ---
+        function toCoords(pos) {
+          // приема google.maps.LatLng ИЛИ {lat,lng}
+          const lat = typeof pos.lat === 'function' ? pos.lat() : pos.lat;
+          const lng = typeof pos.lng === 'function' ? pos.lng() : pos.lng;
+          return { lat: Number(lat), lng: Number(lng) };
+        }
+        function setHidden(coords) {
+          document.getElementById('Lat').value = coords.lat.toString();
+          document.getElementById('Lng').value = coords.lng.toString();
+        }
+        function placeMarker(pos) {
+          const p = toCoords(pos);
+          if (!marker) marker = new google.maps.Marker({ position: p, map });
+          else marker.setPosition(p);
+          setHidden(p);
+          reverseGeocode(p);
+        }
+
+        // --- геокодер ---
+        function reverseGeocode(coords) {
+          if (!geocoder) geocoder = new google.maps.Geocoder();
+          geocoder.geocode({ location: coords }, (results, status) => {
+            if (status === 'OK' && results?.length) {
+              const r = results.find(x => x.types?.includes('street_address')) || results[0];
+              document.getElementById('Address').value = r.formatted_address || '';
+            }
+          });
+        }
+
+        // --- карта ---
+        function initRequestMap() {
+          map = new google.maps.Map(document.getElementById('sr-map'), {
+            center: { lat: 42.7339, lng: 25.4858 }, zoom: 7, mapTypeControl: false, streetViewControl: false
+          });
+          geocoder = new google.maps.Geocoder();
+
+          // клик по картата
+          map.addListener('click', (e) => placeMarker(e.latLng));
+
+          // мое местоположение
+          document.getElementById('btn-mypos').addEventListener('click', () => {
+            if (!navigator.geolocation) return;
+            navigator.geolocation.getCurrentPosition(p => {
+              const loc = { lat: p.coords.latitude, lng: p.coords.longitude };
+              placeMarker(loc);
+              map.panTo(loc); map.setZoom(15);
+            });
+          });
+
+          // при изпращане задължително имаме координати/часове/конектори
+          document.querySelector('form').addEventListener('submit', (ev) => {
+            buildOpeningHours();
+            buildConnectors();
+
+            const lat = document.getElementById('Lat').value;
+            const lng = document.getElementById('Lng').value;
+            if (!lat || !lng) {
+              ev.preventDefault();
+              alert('Избери местоположение на картата.');
+            }
+          });
+        }
+        window.initRequestMap = initRequestMap;
+
+        // --- конектори -> CSV ---
+        function buildConnectors() {
+          const vals = Array.from(document.querySelectorAll('.conn:checked')).map(x => x.value.trim());
+          document.getElementById('ConnectorTypesCsv').value = vals.join(', ');
+        }
+        document.querySelectorAll('.conn').forEach(c => c.addEventListener('change', buildConnectors));
+
+        // --- работно време (без хардкод) ---
+        const hoursBody = document.getElementById('sr-hours-body');
+        const is247 = document.getElementById('sr-247');
+
+        function buildOpeningHours() {
+          const obj = { is247: is247.checked, days: {} };
+          if (!is247.checked) {
+            hoursBody.querySelectorAll('tr').forEach(tr => {
+              const key = tr.dataset.key;
+              const open = tr.querySelector('.sr-open').checked;
+              const from = tr.querySelector('.sr-open-from').value || null;
+              const to   = tr.querySelector('.sr-open-to').value   || null;
+              obj.days[key] = { open, from, to };
+            });
+          }
+          document.getElementById('OpeningHours').value = JSON.stringify(obj);
+        }
+
+        // включване/изключване на едни и същи полета – НЕ слагаме стойности
+        hoursBody.addEventListener('change', (e) => {
+          if (e.target.classList.contains('sr-open')) {
+            const tr = e.target.closest('tr');
+            const on = e.target.checked;
+            tr.querySelector('.sr-open-from').disabled = !on;
+            tr.querySelector('.sr-open-to').disabled   = !on;
+          }
+          buildOpeningHours();
+        });
+        is247.addEventListener('change', () => {
+          const disabled = is247.checked;
+          hoursBody.querySelectorAll('tr').forEach(tr => {
+            const open = tr.querySelector('.sr-open');
+            if (disabled) {
+              tr.querySelector('.sr-open-from').disabled = true;
+              tr.querySelector('.sr-open-to').disabled   = true;
+            } else {
+              tr.querySelector('.sr-open-from').disabled = !open.checked;
+              tr.querySelector('.sr-open-to').disabled   = !open.checked;
+            }
+          });
+          buildOpeningHours();
+        });
+    </script>
+    <script>
+        // ако потребителят цъкне в полето за час – автоматично включи деня
+        hoursBody.addEventListener('focusin', (e) => {
+          if (e.target.classList.contains('sr-open-from') || e.target.classList.contains('sr-open-to')) {
+            const tr = e.target.closest('tr');
+            const chk = tr.querySelector('.sr-open');
+            if (!chk.checked && !is247.checked) {
+              chk.checked = true;
+              tr.querySelector('.sr-open-from').disabled = false;
+              tr.querySelector('.sr-open-to').disabled   = false;
+              buildOpeningHours();
+            }
+          }
+        });
+    </script>
+    <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&callback=initRequestMap" async defer></script>
 }
+

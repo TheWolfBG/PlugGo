@@ -1,0 +1,113 @@
+﻿@using System.Globalization
+@using Microsoft.Extensions.Options
+@model PlugGo.Models.StationRequest
+@inject IOptions<PlugGo.GoogleMapsOptions> GoogleMaps
+@{
+    ViewData["Title"] = "Преглед на заявка";
+    var lat = Model.Lat.ToString(CultureInfo.InvariantCulture);
+    var lng = Model.Lng.ToString(CultureInfo.InvariantCulture);
+    dynamic hours = null;
+    try { hours = Newtonsoft.Json.JsonConvert.DeserializeObject(Model.OpeningHours ?? "{}"); } catch { }
+}
+
+<div class="container py-3">
+    <h3 class="mb-3">Заявка за нова зарядна станция</h3>
+
+    <dl class="row">
+        <dt class="col-sm-3">Име</dt>
+        <dd class="col-sm-9">@Model.Name</dd>
+
+        <dt class="col-sm-3">Адрес</dt>
+        <dd class="col-sm-9">@Model.Address</dd>
+
+        <dt class="col-sm-3">Описание</dt>
+        <dd class="col-sm-9">@Model.Description</dd>
+
+        <dt class="col-sm-3">Типове конектори</dt>
+        <dd class="col-sm-9">
+            @if (!string.IsNullOrWhiteSpace(Model.ConnectorTypesCsv))
+            {
+                foreach (var c in Model.ConnectorTypesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    <span class="badge bg-primary me-1">@c.Trim()</span>
+                }
+            }
+            else
+            {
+
+                <span class="text-muted">Няма данни</span>
+            }
+        </dd>
+
+        <dt class="col-sm-3">Работно време</dt>
+        <dd class="col-sm-9">
+            @if (hours?.is247 == true)
+            {
+                <span class="badge bg-success">Работи 24/7</span>
+            }
+            else if (hours?.days != null)
+            {
+                <table class="table table-sm table-bordered w-auto small">
+                    <thead><tr><th>Ден</th><th>От</th><th>До</th></tr></thead>
+                    <tbody>
+                        @{
+                            var map = new Dictionary<string, string> {
+                                        {"mon","Понеделник"}, {"tue","Вторник"}, {"wed","Сряда"}, {"thu","Четвъртък"},
+                                        {"fri","Петък"}, {"sat","Събота"}, {"sun","Неделя"}
+                                        };
+                            foreach (var d in map)
+                            {
+                                var day = hours.days?[d.Key];
+                                bool open = day?.open ?? false;
+                                if (open)
+                                {
+                                    <tr><td>@d.Value</td><td>@(day?.from ?? "-")</td><td>@(day?.to ?? "-")</td></tr>
+                                    ;
+                                }
+                                else
+                                {
+                                    <tr class="text-muted"><td>@d.Value</td><td colspan="2">Затворено</td></tr>
+                                    ;
+                                }
+                            }
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+
+                <span class="text-muted">Няма данни</span>
+            }
+        </dd>
+    </dl>
+
+    <div id="admin-map" style="height:400px;border:1px solid #ccc;border-radius:12px;" class="mb-3"></div>
+
+    <div class="d-flex gap-2">
+        <form asp-action="Approve" method="post">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <button type="submit" class="btn btn-success">✅ Одобри</button>
+        </form>
+        <form asp-action="Reject" method="post">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <button type="submit" class="btn btn-danger">❌ Откажи</button>
+        </form>
+        <a asp-action="Index" class="btn btn-secondary">⬅ Назад</a>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function initAdminMap() {
+            const pos = { lat: parseFloat("@lat"), lng: parseFloat("@lng") };
+            if (isNaN(pos.lat) || isNaN(pos.lng)) return;
+            const map = new google.maps.Map(document.getElementById('admin-map'), {
+                center: pos, zoom: 15
+            });
+            new google.maps.Marker({ position: pos, map, title: "@Model.Name" });
+        }
+        window.initAdminMap = initAdminMap;
+    </script>
+    <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&callback=initAdminMap" async defer></script>
+}

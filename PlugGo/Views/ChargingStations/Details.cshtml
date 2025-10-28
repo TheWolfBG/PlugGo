@@ -1,4 +1,4 @@
-﻿@model PlugGo.Models.ChargingStation
+﻿@model ChargingStation
 
 @{
     ViewData["Title"] = "Details";
@@ -23,28 +23,34 @@
             @Html.DisplayFor(model => model.Address)
         </dd>
         <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Latitude)
+            @Html.DisplayNameFor(model => model.Lat)
         </dt>
         <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Latitude)
+            @Html.DisplayFor(model => model.Lat)
         </dd>
         <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Longitude)
+            @Html.DisplayNameFor(model => model.Lng)
         </dt>
         <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Longitude)
+            @Html.DisplayFor(model => model.Lng)
         </dd>
         <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.OperatorName)
+            @Html.DisplayNameFor(model => model.OpeningHours)
         </dt>
         <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.OperatorName)
+            @Html.DisplayFor(model => model.OpeningHours)
         </dd>
         <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.IsActive)
+            @Html.DisplayNameFor(model => model.ConnectorTypesCsv)
         </dt>
         <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.IsActive)
+            @Html.DisplayFor(model => model.ConnectorTypesCsv)
+        </dd>
+        <dt class = "col-sm-2">
+            @Html.DisplayNameFor(model => model.Source)
+        </dt>
+        <dd class = "col-sm-10">
+            @Html.DisplayFor(model => model.Source)
         </dd>
         <dt class = "col-sm-2">
             @Html.DisplayNameFor(model => model.CreatedAt)

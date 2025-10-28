@@ -1,0 +1,58 @@
+﻿@model IEnumerable<PlugGo.Models.StationRequest>
+@{
+    ViewData["Title"] = "Заявки за станции";
+}
+
+<link rel="stylesheet" href="~/css/admin-requests.css" asp-append-version="true" />
+
+<div class="admin-requests-wrapper">
+    <div class="admin-header">
+        <h2><i class="bi bi-lightning-charge"></i> Заявки за нови зарядни станции</h2>
+        <p class="text-muted">Прегледай чакащите заявки и одобри или откажи при нужда.</p>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-box">
+            <i class="bi bi-inboxes"></i>
+            <h5>Няма чакащи заявки</h5>
+            <p>Всички заявки вече са обработени. Добра работа! 🔥</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive mt-4">
+            <table class="table table-hover table-dark align-middle rounded-4 overflow-hidden shadow-lg">
+                <thead class="table-gradient">
+                    <tr>
+                        <th>#</th>
+                        <th>Име</th>
+                        <th>Адрес</th>
+                        <th>Дата</th>
+                        <th class="text-center">Действие</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.Id</td>
+                            <td>@item.Name</td>
+                            <td>@item.Address</td>
+                            <td>@item.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="text-center">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-neo-sm">
+                                    <i class="bi bi-eye"></i> Преглед
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+}

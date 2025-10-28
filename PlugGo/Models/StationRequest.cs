@@ -1,18 +1,33 @@
-﻿namespace PlugGo.Models
+﻿namespace PlugGo.Models   // ← ВАЖНО: да е точно PlugGo.Models
 {
-    public enum RequestStatus { Pending, Approved, Rejected }
+    public enum StationRequestStatus { Pending = 0, Approved = 1, Rejected = 2 }
 
     public class StationRequest
     {
         public int Id { get; set; }
-        public string RequestedByUserId { get; set; } = default!;
-        public string Name { get; set; } = default!;
-        public string? Address { get; set; }
+        public string UserId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Address { get; set; } = "";
         public double Lat { get; set; }
         public double Lng { get; set; }
 
-        public string? Notes { get; set; }
-        public RequestStatus Status { get; set; } = RequestStatus.Pending;
+        public string? OpeningHours { get; set; }
+        public string? ConnectorTypesCsv { get; set; }
+        public string? Description { get; set; }   // ако го добави – остави го
+
+        public StationRequestStatus Status { get; set; } = StationRequestStatus.Pending;
+        public string? AdminNote { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? ReviewedAt { get; set; }
+
+        public ICollection<StationRequestPhoto> Photos { get; set; } = new List<StationRequestPhoto>();
+    }
+
+    public class StationRequestPhoto
+    {
+        public int Id { get; set; }
+        public int StationRequestId { get; set; }
+        public StationRequest StationRequest { get; set; } = default!;
+        public string Url { get; set; } = "";
     }
 }

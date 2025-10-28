@@ -1,0 +1,72 @@
+﻿.sr-title {
+    font-weight: 800;
+    background: linear-gradient(90deg,#4dfcd0,#00c6ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent
+}
+
+.sr-card {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,.06);
+    border-radius: 16px;
+    padding: 18px
+}
+
+.sr-map-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .75rem
+}
+
+@media(min-width:992px) {
+    .sr-map-row {
+        grid-template-columns: 340px 1fr
+    }
+}
+
+#sr-map {
+    height: 420px;
+    border-radius: 14px;
+    border: 1px solid #e8ecf1;
+    overflow: hidden
+}
+
+.btn-ghost {
+    border: 1px solid rgba(0,0,0,.08);
+    background: linear-gradient(#fff,#f7f7f7);
+    border-radius: 12px;
+    padding: .45rem .8rem
+}
+
+.sr-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem
+}
+
+.chip {
+    display: inline-flex;
+    gap: .5rem;
+    align-items: center;
+    border: 1px dashed #b9c6d3;
+    padding: .35rem .6rem;
+    border-radius: 999px
+}
+
+.sr-hours .table {
+    background: #fbfdff;
+    border-radius: 12px
+}
+
+.sr-breaks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem
+}
+
+.sr-break {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem
+}

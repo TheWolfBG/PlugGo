@@ -10,26 +10,39 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PlugGo.styles.css" asp-append-version="true" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
 
-    @* Стилизиране само за началната страница (скрива линията на футъра, прави го прозрачен) *@
     <style>
         .home-page footer {
             border-top: none !important;
             background: transparent !important;
         }
+
+        .admin-menu .nav-link {
+            color: #ffd24d !important;
+            font-weight: 600;
+        }
+
+        .admin-menu .dropdown-menu a i {
+            margin-right: .4rem;
+        }
+
+        .admin-menu .dropdown-item:hover {
+            background: rgba(255, 255, 255, .08);
+        }
     </style>
 
+    @RenderSection("Styles", required: false)
     @RenderSection("Head", required: false)
 </head>
 @{
         var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
         var action = ViewContext.RouteData.Values["action"]?.ToString();
         bool isHomeIndex = string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase)
-                                        && string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase);
+                                                                                    && string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase);
 }
 <body class="@(isHomeIndex ? "home-page" : "bg-light")">
     <header>
-        @* Скриваме навигацията само на Home/Index *@
         @if (!isHomeIndex)
         {
             <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
@@ -44,21 +57,21 @@
                     <div class="collapse navbar-collapse" id="mainNav">
                         <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                             <li class="nav-item">
-                                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")"
+                                <a class="nav-link @(ctrl == "Home" ? "active" : "")"
                                    asp-controller="Home" asp-action="Index">Начало</a>
                             </li>
 
                             <li class="nav-item">
-                                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Map" ? "active" : "")"
+                                <a class="nav-link @(ctrl == "Map" ? "active" : "")"
                                    asp-controller="Map" asp-action="Index">Карта</a>
                             </li>
 
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle @(
                                    new[] { "ChargingStations", "Connectors", "Reservations", "StationRequests", "UserProfiles" }
-                                   .Contains(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")
+                                   .Contains(ctrl ?? "")
                                    ? "active" : ""
-                                                                                                                        )"
+                                                                )"
                                href="#" id="dataDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 Данни
                             </a>
@@ -73,7 +86,7 @@
                         </li>
 
                             <li class="nav-item">
-                                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Privacy" ? "active" : "")"
+                                <a class="nav-link @(action == "Privacy" ? "active" : "")"
                                    asp-controller="Home" asp-action="Privacy">Политика за поверителност</a>
                             </li>
                         </ul>
@@ -93,7 +106,6 @@
         </main>
     </div>
 
-    @* На Home/Index футърът е без бяла линия и фон (виж .home-page в <style> горе) *@
     <footer class="@(isHomeIndex ? "text-muted mt-auto" : "border-top bg-white text-muted mt-auto")">
         <div class="container py-3 small d-flex justify-content-between">
             <span>&copy; @DateTime.Now.Year — PlugGO</span>

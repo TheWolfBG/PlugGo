@@ -1,77 +1,84 @@
 ﻿@model IEnumerable<PlugGo.Models.StationRequest>
-
 @{
-    ViewData["Title"] = "Index";
+    ViewData["Title"] = "Моите заявки за станции";
 }
 
-<h1>Index</h1>
+<link rel="stylesheet" href="~/css/user-requests.css" asp-append-version="true" />
 
-<p>
-    <a asp-action="Create">Create New</a>
-</p>
-<table class="table">
-    <thead>
-        <tr>
-            <th>
-                @Html.DisplayNameFor(model => model.RequestedByUserId)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Name)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Address)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Lat)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Lng)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Notes)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Status)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.CreatedAt)
-            </th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-@foreach (var item in Model) {
-        <tr>
-            <td>
-                @Html.DisplayFor(modelItem => item.RequestedByUserId)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Name)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Address)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Lat)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Lng)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Notes)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Status)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.CreatedAt)
-            </td>
-            <td>
-                <a asp-action="Edit" asp-route-id="@item.Id">Edit</a> |
-                <a asp-action="Details" asp-route-id="@item.Id">Details</a> |
-                <a asp-action="Delete" asp-route-id="@item.Id">Delete</a>
-            </td>
-        </tr>
+<div class="requests-wrap">
+    <div class="requests-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2><i class="bi bi-plug"></i> Моите заявки за станции</h2>
+            <p class="text-muted mb-0">Следи статуса на изпратените ти предложения.</p>
+        </div>
+        <a asp-action="Create" class="btn btn-neo">+ Нова заявка</a>
+    </div>
+
+    @if (TempData["ok"] != null)
+    {
+        <div class="alert alert-success shadow-sm text-center mt-3">@TempData["ok"]</div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="empty-box">
+            <i class="bi bi-inboxes"></i>
+            <h5>Все още нямаш заявки</h5>
+            <p>Изпрати нова заявка за добавяне на зарядна станция!</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive mt-4">
+            <table class="table table-dark align-middle table-hover rounded-4 overflow-hidden">
+                <thead class="table-gradient">
+                    <tr>
+                        <th>Име</th>
+                        <th>Адрес</th>
+                        <th>Дата</th>
+                        <th>Статус</th>
+                        <th>Бележка</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.Name</td>
+                            <td>@item.Address</td>
+                            <td>@item.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                @if (item.Status == PlugGo.Models.StationRequestStatus.Pending)
+                                {
+                                    <span class="badge bg-warning text-dark">⏳ В изчакване</span>
+                                }
+                                else if (item.Status == PlugGo.Models.StationRequestStatus.Approved)
+                                {
+                                    <span class="badge bg-success">✅ Одобрена</span>
+                                }
+                                else if (item.Status == PlugGo.Models.StationRequestStatus.Rejected)
+                                {
+                                    <span class="badge bg-danger">❌ Отказана</span>
+                                }
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(item.AdminNote))
+                                {
+                                    <span class="text-info">@item.AdminNote</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
 }
-    </tbody>
-</table>

@@ -1,23 +1,15 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿public enum StationSource { Google = 0, App = 1 }
 
-namespace PlugGo.Models
+public class ChargingStation
 {
-    public class ChargingStation
-    {
-        public int Id { get; set; }
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Address { get; set; } = "";
+    public double Lat { get; set; }
+    public double Lng { get; set; }
 
-        [Required, StringLength(100)]
-        public string Name { get; set; } = default!;
-
-        public string? Address { get; set; }
-        public double Latitude { get; set; }
-        public double Longitude { get; set; }
-
-        public string? OperatorName { get; set; }
-        public bool IsActive { get; set; } = true;
-
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
-        public List<Connector> Connectors { get; set; } = new();
-    }
+    public string? OpeningHours { get; set; }           // "Mon-Fri 9-18; Sat 10-16"
+    public string? ConnectorTypesCsv { get; set; }      // "Type2,CCS,CHAdeMO"
+    public StationSource Source { get; set; } = StationSource.Google;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

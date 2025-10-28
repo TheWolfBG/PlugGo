@@ -54,7 +54,7 @@ namespace PlugGo.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Name,Address,Latitude,Longitude,OperatorName,IsActive,CreatedAt")] ChargingStation chargingStation)
+        public async Task<IActionResult> Create([Bind("Id,Name,Address,Lat,Lng,OpeningHours,ConnectorTypesCsv,Source,CreatedAt")] ChargingStation chargingStation)
         {
             if (ModelState.IsValid)
             {
@@ -86,7 +86,7 @@ namespace PlugGo.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Address,Latitude,Longitude,OperatorName,IsActive,CreatedAt")] ChargingStation chargingStation)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Address,Lat,Lng,OpeningHours,ConnectorTypesCsv,Source,CreatedAt")] ChargingStation chargingStation)
         {
             if (id != chargingStation.Id)
             {

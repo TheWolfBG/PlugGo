@@ -1,4 +1,4 @@
-﻿@model IEnumerable<PlugGo.Models.ChargingStation>
+﻿@model IEnumerable<ChargingStation>
 
 @{
     ViewData["Title"] = "Index";
@@ -19,16 +19,19 @@
                 @Html.DisplayNameFor(model => model.Address)
             </th>
             <th>
-                @Html.DisplayNameFor(model => model.Latitude)
+                @Html.DisplayNameFor(model => model.Lat)
             </th>
             <th>
-                @Html.DisplayNameFor(model => model.Longitude)
+                @Html.DisplayNameFor(model => model.Lng)
             </th>
             <th>
-                @Html.DisplayNameFor(model => model.OperatorName)
+                @Html.DisplayNameFor(model => model.OpeningHours)
             </th>
             <th>
-                @Html.DisplayNameFor(model => model.IsActive)
+                @Html.DisplayNameFor(model => model.ConnectorTypesCsv)
+            </th>
+            <th>
+                @Html.DisplayNameFor(model => model.Source)
             </th>
             <th>
                 @Html.DisplayNameFor(model => model.CreatedAt)
@@ -46,16 +49,19 @@
                 @Html.DisplayFor(modelItem => item.Address)
             </td>
             <td>
-                @Html.DisplayFor(modelItem => item.Latitude)
+                @Html.DisplayFor(modelItem => item.Lat)
             </td>
             <td>
-                @Html.DisplayFor(modelItem => item.Longitude)
+                @Html.DisplayFor(modelItem => item.Lng)
             </td>
             <td>
-                @Html.DisplayFor(modelItem => item.OperatorName)
+                @Html.DisplayFor(modelItem => item.OpeningHours)
             </td>
             <td>
-                @Html.DisplayFor(modelItem => item.IsActive)
+                @Html.DisplayFor(modelItem => item.ConnectorTypesCsv)
+            </td>
+            <td>
+                @Html.DisplayFor(modelItem => item.Source)
             </td>
             <td>
                 @Html.DisplayFor(modelItem => item.CreatedAt)

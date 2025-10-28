@@ -1,0 +1,55 @@
+﻿@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Достъп отказан";
+}
+
+<link rel="stylesheet" href="~/css/accessdenied.css" />
+
+<div class="ad-wrap">
+    <div class="ad-grid"></div>
+
+    <div class="ad-card">
+        <div class="ad-hero">
+            <!-- SVG неонова иконка -->
+            <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+                <defs>
+                    <linearGradient id="adg" x1="0" x2="1">
+                        <stop offset="0" stop-color="#00ffd5" />
+                        <stop offset="1" stop-color="#00b7ff" />
+                    </linearGradient>
+                </defs>
+                <path d="M32 4l20 8v14c0 12.2-8.5 23.5-20 26-11.5-2.5-20-13.8-20-26V12l20-8z"
+                      fill="url(#adg)" opacity=".25" stroke="url(#adg)" stroke-width="1.2" />
+                <circle cx="32" cy="30" r="9" fill="none" stroke="url(#adg)" stroke-width="2" />
+                <rect x="29.5" y="28" width="5" height="10" rx="2.2" fill="url(#adg)" />
+            </svg>
+        </div>
+
+        <span class="ad-pill">403 • Достъп отказан</span>
+        <h1 class="ad-title">Нямаш права за тази страница</h1>
+        <p class="ad-sub">
+            За да продължиш, трябва да имаш роля <strong>Admin</strong> или покана от администратор.
+            Ако смяташ, че това е грешка, свържи се с екипа или опитай с друг акаунт.
+        </p>
+
+        <div class="ad-actions">
+            <a asp-controller="Home" asp-action="Index" class="btn-neo">🏠 Към началото</a>
+            <a asp-controller="Account" asp-action="Login" class="btn-ghost">🔑 Влез с друг акаунт</a>
+            <a asp-controller="Home" asp-action="Privacy" class="btn-ghost">📬 Контакт</a>
+        </div>
+
+        <div class="ad-footer-tip">
+            Системно съобщение: код <code>403</code>. Ако току-що ти е дадена роля, излез и влез отново.
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Скриваме футъра само за тази страница
+        document.addEventListener("DOMContentLoaded", () => {
+            const footer = document.querySelector("footer");
+            if (footer) footer.style.display = "none";
+        });
+    </script>
+}
