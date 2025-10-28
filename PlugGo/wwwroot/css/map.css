@@ -62,3 +62,69 @@
 .crosshair {
     cursor: crosshair !important;
 }
+
+/* === Добавки: превключвател на източник + легенда === */
+.source-switcher {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin: .25rem 0 .6rem 0;
+    user-select: none;
+    flex-wrap: wrap;
+}
+
+.switch-btn {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: .45rem .75rem;
+    background: #f9fafb;
+    cursor: pointer;
+    transition: transform .08s ease, background .2s ease, box-shadow .2s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+
+    .switch-btn:hover {
+        background: #f3f4f6;
+        box-shadow: 0 3px 8px rgba(0,0,0,.06);
+    }
+
+    .switch-btn:active {
+        transform: scale(0.98);
+    }
+
+.switch-label {
+    font-weight: 700;
+    letter-spacing: .2px;
+    padding: .35rem .8rem;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3730a3;
+}
+
+.legend {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+    color: #4b5563;
+    font-size: .95rem;
+}
+
+    .legend .dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: .4rem;
+        vertical-align: -1px;
+    }
+
+    .legend .g {
+        background: #3B82F6;
+    }
+    /* Google */
+    .legend .a {
+        background: #10B981;
+    }
+/* App */
+Ka

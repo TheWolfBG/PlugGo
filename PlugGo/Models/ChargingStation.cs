@@ -7,7 +7,9 @@ public class ChargingStation
     public string Address { get; set; } = "";
     public double Lat { get; set; }
     public double Lng { get; set; }
-
+    public string? Description { get; set; }
+    public string? PhotoContentType { get; set; }
+    public byte[]? PhotoImageData { get; set; }
     public string? OpeningHours { get; set; }           // "Mon-Fri 9-18; Sat 10-16"
     public string? ConnectorTypesCsv { get; set; }      // "Type2,CCS,CHAdeMO"
     public StationSource Source { get; set; } = StationSource.Google;

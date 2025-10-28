@@ -26,8 +26,14 @@
     public class StationRequestPhoto
     {
         public int Id { get; set; }
+
         public int StationRequestId { get; set; }
         public StationRequest StationRequest { get; set; } = default!;
-        public string Url { get; set; } = "";
+
+        public string FileName { get; set; } = "";
+        public string ContentType { get; set; } = "";
+        public byte[] ImageData { get; set; } = Array.Empty<byte>();
+        public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
     }
 }
+

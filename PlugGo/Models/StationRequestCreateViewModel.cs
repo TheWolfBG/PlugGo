@@ -23,5 +23,7 @@ namespace PlugGo.Models
         [Display(Name = "Работно време")]
         public string? OpeningHours { get; set; }
 
+        [Display(Name = "Снимки на станцията")]
+        public List<IFormFile>? Photos { get; set; }
     }
 }

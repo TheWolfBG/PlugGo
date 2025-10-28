@@ -14,13 +14,17 @@ public class AdminStationRequestsController : Controller
     {
         var items = await _db.StationRequests
             .Where(x => x.Status == StationRequestStatus.Pending)
-            .OrderBy(x => x.CreatedAt).ToListAsync();
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync();
         return View(items);
     }
 
     public async Task<IActionResult> Details(int id)
     {
-        var item = await _db.StationRequests.FindAsync(id);
+        var item = await _db.StationRequests
+            .Include(x => x.Photos)   // важно за снимките
+            .FirstOrDefaultAsync(x => x.Id == id);
+
         if (item == null) return NotFound();
         return View(item);
     }
@@ -28,10 +32,13 @@ public class AdminStationRequestsController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Approve(int id)
     {
-        var r = await _db.StationRequests.FindAsync(id);
+        var r = await _db.StationRequests
+            .Include(x => x.Photos)
+            .FirstOrDefaultAsync(x => x.Id == id);
+
         if (r == null || r.Status != StationRequestStatus.Pending) return NotFound();
 
-        _db.ChargingStations.Add(new ChargingStation
+        var station = new ChargingStation
         {
             Name = r.Name,
             Address = r.Address,
@@ -39,9 +46,23 @@ public class AdminStationRequestsController : Controller
             Lng = r.Lng,
             OpeningHours = r.OpeningHours,
             ConnectorTypesCsv = r.ConnectorTypesCsv,
+            Description = r.Description,
             Source = StationSource.App
-        });
-        r.Status = StationRequestStatus.Approved; r.ReviewedAt = DateTime.UtcNow;
+        };
+
+        // ако има качени снимки – вземи първата като „cover“
+        var cover = r.Photos.OrderBy(p => p.Id).FirstOrDefault();
+        if (cover != null)
+        {
+            station.PhotoContentType = cover.ContentType;
+            station.PhotoImageData = cover.ImageData;
+        }
+
+        _db.ChargingStations.Add(station);
+
+        r.Status = StationRequestStatus.Approved;
+        r.ReviewedAt = DateTime.UtcNow;
+
         await _db.SaveChangesAsync();
         return RedirectToAction(nameof(Index));
     }
@@ -51,8 +72,12 @@ public class AdminStationRequestsController : Controller
     {
         var r = await _db.StationRequests.FindAsync(id);
         if (r == null || r.Status != StationRequestStatus.Pending) return NotFound();
-        r.Status = StationRequestStatus.Rejected; r.AdminNote = note; r.ReviewedAt = DateTime.UtcNow;
+
+        r.Status = StationRequestStatus.Rejected;
+        r.AdminNote = note;
+        r.ReviewedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
+
         return RedirectToAction(nameof(Index));
     }
 }

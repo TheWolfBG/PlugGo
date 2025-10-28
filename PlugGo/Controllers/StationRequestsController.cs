@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -36,16 +37,17 @@ namespace PlugGo.Controllers
         public IActionResult Create() => View(new StationRequestCreateViewModel());
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(StationRequestCreateViewModel vm)
+        [RequestFormLimits(MultipartBodyLengthLimit = 50_000_000)] // ~50MB общо
+        public async Task<IActionResult> Create(StationRequestCreateViewModel vm, List<IFormFile>? photos)
         {
             // махаме валидацията за Lat/Lng от модела
-            ModelState.Remove("Lat");
-            ModelState.Remove("Lng");
+            ModelState.Remove(nameof(vm.Lat));
+            ModelState.Remove(nameof(vm.Lng));
 
             if (!ModelState.IsValid)
                 return View(vm);
 
-            // ---- Опит за коректно преобразуване на координати ----
+            // ---- безопасно преобразуване на координати ----
             double lat = vm.Lat;
             double lng = vm.Lng;
 
@@ -55,7 +57,6 @@ namespace PlugGo.Controllers
                 double.TryParse(Request.Form["Lng"].ToString().Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out lng);
             }
 
-            // ---- Създаване на заявката ----
             var req = new StationRequest
             {
                 UserId = _um.GetUserId(User)!,
@@ -71,7 +72,30 @@ namespace PlugGo.Controllers
             try
             {
                 _db.StationRequests.Add(req);
-                await _db.SaveChangesAsync();
+                await _db.SaveChangesAsync(); // нужен е Id за снимките
+
+                // ---- Снимки -> база данни (BLOB) ----
+                if (photos is { Count: > 0 })
+                {
+                    const long maxSize = 10 * 1024 * 1024; // 10MB/снимка
+                    foreach (var f in photos.Where(p => p?.Length > 0))
+                    {
+                        if (!f.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (f.Length > maxSize) continue;
+
+                        using var ms = new MemoryStream();
+                        await f.CopyToAsync(ms);
+
+                        req.Photos.Add(new StationRequestPhoto
+                        {
+                            FileName = Path.GetFileName(f.FileName),
+                            ContentType = f.ContentType,
+                            ImageData = ms.ToArray(),
+                            UploadedAt = DateTime.UtcNow
+                        });
+                    }
+                    await _db.SaveChangesAsync();
+                }
             }
             catch (Exception ex)
             {

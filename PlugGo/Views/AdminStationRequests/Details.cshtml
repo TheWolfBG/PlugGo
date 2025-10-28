@@ -80,17 +80,42 @@
                 <span class="text-muted">Няма данни</span>
             }
         </dd>
+
+        <dt class="col-sm-3">Снимки</dt>
+        <dd class="col-sm-9">
+            @if (Model.Photos?.Any() == true)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var p in Model.Photos)
+                    {
+                        var b64 = Convert.ToBase64String(p.ImageData);
+                        <img class="img-thumbnail mb-2 me-2"
+                             style="max-height:160px;object-fit:cover"
+                             src="data:@p.ContentType;base64,@b64"
+                             alt="@p.FileName" />
+                    }
+                </div>
+            }
+            else
+            {
+
+                <span class="text-muted">Няма качени снимки.</span>
+            }
+        </dd>
     </dl>
 
     <div id="admin-map" style="height:400px;border:1px solid #ccc;border-radius:12px;" class="mb-3"></div>
 
     <div class="d-flex gap-2">
         <form asp-action="Approve" method="post">
+            @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />
             <button type="submit" class="btn btn-success">✅ Одобри</button>
         </form>
         <form asp-action="Reject" method="post">
+            @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />
+            <input name="note" class="form-control d-inline-block" style="max-width:280px" placeholder="Причина (по избор)" />
             <button type="submit" class="btn btn-danger">❌ Откажи</button>
         </form>
         <a asp-action="Index" class="btn btn-secondary">⬅ Назад</a>
@@ -102,9 +127,7 @@
         function initAdminMap() {
             const pos = { lat: parseFloat("@lat"), lng: parseFloat("@lng") };
             if (isNaN(pos.lat) || isNaN(pos.lng)) return;
-            const map = new google.maps.Map(document.getElementById('admin-map'), {
-                center: pos, zoom: 15
-            });
+            const map = new google.maps.Map(document.getElementById('admin-map'), { center: pos, zoom: 15 });
             new google.maps.Marker({ position: pos, map, title: "@Model.Name" });
         }
         window.initAdminMap = initAdminMap;
