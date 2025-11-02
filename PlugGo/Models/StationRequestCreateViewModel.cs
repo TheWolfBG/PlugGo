@@ -9,9 +9,9 @@ namespace PlugGo.Models
         public string Name { get; set; } = "";
 
         [Display(Name = "Адрес")]
-        public string? Address { get; set; }   // попълва се автоматично от картата (може да се редактира)
+        public string? Address { get; set; }   
 
-        [Required] public double Lat { get; set; }   // скрити полета – idват от картата
+        [Required] public double Lat { get; set; }   
         [Required] public double Lng { get; set; }
 
         [Display(Name = "Описание")]

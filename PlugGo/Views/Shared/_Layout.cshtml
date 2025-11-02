@@ -1,5 +1,16 @@
 ﻿@using Microsoft.Extensions.Options
 @inject IOptions<PlugGo.GoogleMapsOptions> GoogleMaps
+
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    bool isHomeIndex = string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase)
+                       && string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase);
+
+    // ЛОГО от базата с fallback
+    string logoUrl = Url.Action("Logo", "Assets") ?? Url.Content("~/images/pluggo-logo.png");
+}
+
 <!DOCTYPE html>
 <html lang="bg">
 <head>
@@ -7,97 +18,128 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@(ViewData["Title"] is null ? "PlugGO" : $"{ViewData["Title"]} - PlugGO")</title>
     <meta name="theme-color" content="#0d6efd" />
+
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/nav.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PlugGo.styles.css" asp-append-version="true" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-
-    <style>
-        .home-page footer {
-            border-top: none !important;
-            background: transparent !important;
-        }
-
-        .admin-menu .nav-link {
-            color: #ffd24d !important;
-            font-weight: 600;
-        }
-
-        .admin-menu .dropdown-menu a i {
-            margin-right: .4rem;
-        }
-
-        .admin-menu .dropdown-item:hover {
-            background: rgba(255, 255, 255, .08);
-        }
-    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
 
     @RenderSection("Styles", required: false)
-    @RenderSection("Head", required: false)
 </head>
-@{
-        var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
-        var action = ViewContext.RouteData.Values["action"]?.ToString();
-        bool isHomeIndex = string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase)
-                                                                                    && string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase);
-}
-<body class="@(isHomeIndex ? "home-page" : "bg-light")">
-    <header>
-        @if (!isHomeIndex)
-        {
-            <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
-                <div class="container-fluid">
-                    <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">PlugGO</a>
 
-                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-                            aria-controls="mainNav" aria-expanded="false" aria-label="Превключи навигация">
-                        <span class="navbar-toggler-icon"></span>
-                    </button>
+<body class="@(isHomeIndex ? "home-page" : "pg-surface") @(ViewBag.BodyClass as string)">
 
-                    <div class="collapse navbar-collapse" id="mainNav">
-                        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                            <li class="nav-item">
-                                <a class="nav-link @(ctrl == "Home" ? "active" : "")"
-                                   asp-controller="Home" asp-action="Index">Начало</a>
+    <header class="pg-header">
+        <nav class="container-fluid pg-nav">
+            <!-- Лого -->
+            <a class="pg-logo-home pg-logo-lg d-flex align-items-center justify-content-center"
+               asp-controller="Home" asp-action="Index" title="Начало" aria-label="Начало">
+                <img src="/assets/logo?ts=@DateTime.UtcNow.Ticks"
+                     alt="PlugGo" class="pg-logo-home-img"
+                     onerror="this.onerror=null;this.src='@Url.Content("~/images/pluggo-logo.png")';" />
+            </a>
+
+            <!-- Основни линкове -->
+            <ul class="pg-links mb-0">
+                <li>
+                    <a class="pg-link @(ctrl == "Home" ? "active" : "")"
+                       asp-controller="Home" asp-action="Index">
+                        <i class="bi bi-house-door me-1"></i>Начало
+                    </a>
+                </li>
+
+                <li>
+                    <a class="pg-link @(ctrl == "Map" ? "active" : "")"
+                       asp-controller="Map" asp-action="Index">
+                        <i class="bi bi-geo-alt me-1"></i>Карта
+                    </a>
+                </li>
+
+                <li class="dropdown">
+                    <a class="pg-link dropdown-toggle pg-dd-toggle @(
+                       new[] { "ChargingStations", "Connectors", "Reservations", "StationRequests", "UserProfiles" }
+                       .Contains(ctrl ?? "") ? "active" : "")"
+                       href="#" id="dataDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-database me-1"></i>Данни
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-dark pg-dd-menu" aria-labelledby="dataDropdown">
+                        <li><a class="dropdown-item d-flex align-items-center gap-2" asp-controller="ChargingStations" asp-action="Index"><i class="bi bi-ev-station"></i><span>Станции</span></a></li>
+                        <li><a class="dropdown-item d-flex align-items-center gap-2" asp-controller="Connectors" asp-action="Index"><i class="bi bi-plug"></i><span>Конектори</span></a></li>
+                        <li><a class="dropdown-item d-flex align-items-center gap-2" asp-controller="Reservations" asp-action="Index"><i class="bi bi-calendar2-check"></i><span>Резервации</span></a></li>
+                        <li><a class="dropdown-item d-flex align-items-center gap-2" asp-controller="StationRequests" asp-action="Index"><i class="bi bi-inboxes"></i><span>Заявки за станции</span></a></li>
+                        <li><hr class="dropdown-divider" /></li>
+                        <li><a class="dropdown-item d-flex align-items-center gap-2" asp-controller="UserProfiles" asp-action="Index"><i class="bi bi-people"></i><span>Профили</span></a></li>
+                    </ul>
+                </li>
+
+                <li>
+                    <a class="pg-link @(action == "Privacy" ? "active" : "")"
+                       asp-controller="Home" asp-action="Privacy">
+                        <i class="bi bi-shield-lock me-1"></i>Поверителност
+                    </a>
+                </li>
+
+                @* АДМИН МЕНЮ – dropdown *@
+                @if (User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+                {
+                    <li class="dropdown">
+                        <a class="pg-link pg-dd-toggle pg-admin-toggle dropdown-toggle"
+                           href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-speedometer2 me-1"></i>Админ меню
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end pg-dd-menu" aria-labelledby="adminDropdown">
+                            <li>
+                                <a id="admin-requests-link" class="dropdown-item d-flex align-items-center gap-2"
+                                   asp-controller="AdminStationRequests" asp-action="Index">
+                                    <i class="bi bi-inboxes"></i><span>Заявки за станции</span>
+                                    <!-- placeholder за баджа; JS ще го създава/ъпдейтва -->
+                                    <span id="pending-requests-badge" class="ms-2 badge rounded-pill bg-danger d-none"></span>
+                                </a>
                             </li>
-
-                            <li class="nav-item">
-                                <a class="nav-link @(ctrl == "Map" ? "active" : "")"
-                                   asp-controller="Map" asp-action="Index">Карта</a>
-                            </li>
-
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle @(
-                                   new[] { "ChargingStations", "Connectors", "Reservations", "StationRequests", "UserProfiles" }
-                                   .Contains(ctrl ?? "")
-                                   ? "active" : ""
-                                                                )"
-                               href="#" id="dataDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                Данни
-                            </a>
-                            <ul class="dropdown-menu">
-                                <li><a class="dropdown-item" asp-controller="ChargingStations" asp-action="Index">Станции</a></li>
-                                <li><a class="dropdown-item" asp-controller="Connectors" asp-action="Index">Конектори</a></li>
-                                <li><a class="dropdown-item" asp-controller="Reservations" asp-action="Index">Резервации</a></li>
-                                <li><a class="dropdown-item" asp-controller="StationRequests" asp-action="Index">Заявки за станции</a></li>
-                                <li><hr class="dropdown-divider" /></li>
-                                <li><a class="dropdown-item" asp-controller="UserProfiles" asp-action="Index">Профили</a></li>
-                            </ul>
-                        </li>
-
-                            <li class="nav-item">
-                                <a class="nav-link @(action == "Privacy" ? "active" : "")"
-                                   asp-controller="Home" asp-action="Privacy">Политика за поверителност</a>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2"
+                                   asp-controller="Assets" asp-action="ManageLogo">
+                                    <i class="bi bi-brush"></i><span>Добави/смени лого</span>
+                                </a>
                             </li>
                         </ul>
-
-                        <div class="d-flex">
-                            <partial name="_LoginPartial" />
-                        </div>
-                    </div>
-                </div>
-            </nav>
+                    </li>
                 }
+            </ul>
+
+            <!-- Профил / Вход -->
+            <div class="pg-actions d-flex align-items-center gap-3">
+                @if (User?.Identity?.IsAuthenticated == true)
+                {
+                    <div class="dropdown">
+                        <button class="pg-user-btn d-flex align-items-center gap-2"
+                                data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-circle fs-5"></i>
+                            <span class="fw-semibold">@User.Identity!.Name</span>
+                            <i class="bi bi-chevron-down small opacity-75"></i>
+                        </button>
+
+                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark">
+                            <li>
+                                <form method="post" asp-controller="Account" asp-action="Logout">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="bi bi-box-arrow-right me-2"></i>Изход
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                }
+                else
+                {
+                    <a class="pg-link" asp-controller="Account" asp-action="Login">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Вход
+                    </a>
+                }
+            </div>
+        </nav>
     </header>
 
     <div class="container-fluid">
@@ -105,13 +147,6 @@
             @RenderBody()
         </main>
     </div>
-
-    <footer class="@(isHomeIndex ? "text-muted mt-auto" : "border-top bg-white text-muted mt-auto")">
-        <div class="container py-3 small d-flex justify-content-between">
-            <span>&copy; @DateTime.Now.Year — PlugGO</span>
-            <span>Данни за местоположения: Google Maps</span>
-        </div>
-    </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
@@ -122,6 +157,41 @@
         <script src="https://unpkg.com/@@googlemaps/markerclusterer/dist/index.min.js"></script>
         <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&libraries=places&callback=initMap"
                 async defer></script>
+    }
+
+    @* LIVE badge за нови заявки (само за администратори) *@
+    @if (User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+    {
+        <script>
+            (function () {
+                const badge = document.getElementById('pending-requests-badge');
+                if (!badge) return;
+
+                async function updatePendingBadge() {
+                    try {
+                        const url = '@Url.Action("PendingCount", "AdminStationRequests")';
+                        const res = await fetch(url, { cache: "no-store", headers: { "Accept": "application/json" } });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        const count = Number(data?.count ?? 0);
+
+                        if (count > 0) {
+                            badge.textContent = count;
+                            badge.classList.remove('d-none');
+                        } else {
+                            badge.textContent = '';
+                            badge.classList.add('d-none');
+                        }
+                    } catch (e) {
+                        // тихо игнорираме грешки, за да не пречим на навигацията
+                    }
+                }
+
+                // първоначално и периодично опресняване
+                updatePendingBadge();
+                setInterval(updatePendingBadge, 20000); // през 20 сек.
+            })();
+        </script>
     }
 
     @RenderSection("Scripts", required: false)

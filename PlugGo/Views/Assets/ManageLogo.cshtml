@@ -1,0 +1,233 @@
+﻿@{
+    ViewData["Title"] = "Добави/смени лого";
+    var hasLogo = (bool)(ViewBag.HasLogo ?? false);
+    string currentLogoUrl = Url.Action("Logo", "Assets")!;
+}
+
+<div class="asset-wrap container py-4 theme-contrast">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
+        <h2 class="m-0 fw-bold">Лого на сайта</h2>
+
+        <div class="d-flex align-items-center gap-2 small opacity-75">
+            <i class="bi bi-shield-check"></i>
+            <span>Само администратори могат да променят логото</span>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Текущо лого -->
+        <div class="col-12 col-lg-6">
+            <div class="card card-glass h-100">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <span class="fw-semibold"><i class="bi bi-image me-2"></i>Текущо лого</span>
+                    @if (hasLogo)
+                    {
+                        <button class="btn btn-sm btn-outline-light copy-url-btn" type="button"
+                                data-url="@currentLogoUrl">
+                            <i class="bi bi-link-45deg me-1"></i>Копирай URL
+                        </button>
+                    }
+                </div>
+                <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                    @if (hasLogo)
+                    {
+                        <div class="logo-stage mb-3">
+                            <img src="@currentLogoUrl?ts=@DateTime.UtcNow.Ticks"
+                                 alt="Текущо лого" class="logo-img" />
+                        </div>
+
+                        <div class="small text-center text-muted">
+                            <i class="bi bi-info-circle me-1"></i>
+                            PNG/JPG/SVG се поддържат. Препоръчително: прозрачeн PNG.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="empty-state text-center p-4">
+                            <i class="bi bi-card-image display-5 d-block mb-2"></i>
+                            <div class="fw-semibold">Няма качено лого</div>
+                            <div class="small text-muted">Качи първото си лого отдясно.</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Качи ново лого -->
+        <div class="col-12 col-lg-6">
+            <div class="card card-glass h-100">
+                <div class="card-header">
+                    <span class="fw-semibold"><i class="bi bi-cloud-upload me-2"></i>Качи ново лого</span>
+                </div>
+                <div class="card-body">
+                    <form asp-action="ManageLogo" asp-controller="Assets" method="post" enctype="multipart/form-data" id="logoForm">
+                        @Html.AntiForgeryToken()
+
+                        <div id="dropzone" class="dropzone mb-3" tabindex="0" role="button" aria-label="Избери или пусни файл">
+                            <input class="visually-hidden" type="file" id="logoFile" name="file" accept="image/*" />
+                            <div class="dz-content text-center">
+                                <i class="bi bi-cloud-arrow-up display-6 d-block mb-2"></i>
+                                <div class="fw-semibold">Пусни файл тук</div>
+                                <div class="small text-muted">или щракни за избор</div>
+                                <div class="small mt-2"><i class="bi bi-aspect-ratio me-1"></i>Препоръчителна височина: 32–64px</div>
+                                <div class="badge bg-dark-subtle text-dark-emphasis mt-2">Макс. 2MB</div>
+                            </div>
+                        </div>
+
+                        <div id="previewRow" class="preview-row d-none">
+                            <div class="d-flex align-items-center gap-3 flex-wrap">
+                                <div class="preview-box">
+                                    <img id="previewImg" alt="Преглед" />
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex align-items-center justify-content-between">
+                                        <div>
+                                            <div id="fileName" class="fw-semibold"></div>
+                                            <div id="fileMeta" class="small text-muted"></div>
+                                        </div>
+                                        <button id="removeBtn" type="button" class="btn btn-sm btn-outline-light">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </div>
+
+                                    <div class="progress my-3" role="progressbar" aria-label="Качване" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar" id="progressBar" style="width:0%">0%</div>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button id="uploadBtn" type="submit" class="btn btn-gradient" disabled>
+                                            <i class="bi bi-upload me-1"></i>Качи
+                                        </button>
+                                        <span id="validationMsg" class="small text-danger"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (TempData["Message"] != null)
+                        {
+                            <div class="alert alert-success mt-3 mb-0"><i class="bi bi-check2-circle me-1"></i>@TempData["Message"]</div>
+                        }
+                        @if (TempData["Error"] != null)
+                        {
+                            <div class="alert alert-danger mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1"></i>@TempData["Error"]</div>
+                        }
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-assets.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const MAX_BYTES = 2 * 1024 * 1024;
+            const dropzone   = document.getElementById('dropzone');
+            const input      = document.getElementById('logoFile');
+            const previewRow = document.getElementById('previewRow');
+            const previewImg = document.getElementById('previewImg');
+            const fileName   = document.getElementById('fileName');
+            const fileMeta   = document.getElementById('fileMeta');
+            const removeBtn  = document.getElementById('removeBtn');
+            const uploadBtn  = document.getElementById('uploadBtn');
+            const progress   = document.getElementById('progressBar');
+            const validation = document.getElementById('validationMsg');
+            const form       = document.getElementById('logoForm');
+
+            const acceptTypes = ['image/png','image/jpeg','image/jpg','image/svg+xml','image/webp'];
+
+            function fmtSize(bytes){
+                if (bytes < 1024) return `${bytes} B`;
+                if (bytes < 1024*1024) return `${(bytes/1024).toFixed(1)} KB`;
+                return `${(bytes/1024/1024).toFixed(2)} MB`;
+            }
+
+            function resetPreview(){
+                input.value = '';
+                previewRow.classList.add('d-none');
+                previewImg.src = '';
+                progress.style.width = '0%';
+                progress.textContent = '0%';
+                uploadBtn.disabled = true;
+                validation.textContent = '';
+            }
+
+            function setPreview(file){
+                fileName.textContent = file.name;
+                fileMeta.textContent = `${file.type || 'image/*'} · ${fmtSize(file.size)}`;
+
+                const reader = new FileReader();
+                reader.onload = e => previewImg.src = e.target.result;
+                reader.readAsDataURL(file);
+
+                previewRow.classList.remove('d-none');
+                uploadBtn.disabled = false;
+            }
+
+            function validate(file){
+                if (!file) return 'Няма избран файл.';
+                if (!acceptTypes.includes(file.type)) return 'Неподдържан формат. Разрешени: PNG, JPG, SVG, WEBP.';
+                if (file.size > MAX_BYTES) return 'Файлът е твърде голям (макс. 2MB).';
+                return '';
+            }
+
+            // drag & drop
+            ;['dragenter','dragover'].forEach(evt => dropzone.addEventListener(evt, e => {
+                e.preventDefault(); e.stopPropagation();
+                dropzone.classList.add('is-dragover');
+            }));
+            ;['dragleave','drop'].forEach(evt => dropzone.addEventListener(evt, e => {
+                e.preventDefault(); e.stopPropagation();
+                dropzone.classList.remove('is-dragover');
+            }));
+            dropzone.addEventListener('click', () => input.click());
+            dropzone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }});
+            dropzone.addEventListener('drop', e => {
+                const file = e.dataTransfer.files[0];
+                validation.textContent = validate(file);
+                if (validation.textContent) { resetPreview(); return; }
+                input.files = e.dataTransfer.files; // за да отиде във формата
+                setPreview(file);
+            });
+
+            // file through input
+            input.addEventListener('change', () => {
+                const file = input.files[0];
+                validation.textContent = validate(file);
+                if (validation.textContent) { resetPreview(); return; }
+                setPreview(file);
+            });
+
+            removeBtn.addEventListener('click', resetPreview);
+
+            // fake progress (визуална обратна връзка)
+            form.addEventListener('submit', () => {
+                uploadBtn.disabled = true;
+                let val = 0;
+                const tick = setInterval(() => {
+                    val = Math.min(100, val + 7);
+                    progress.style.width = val + '%';
+                    progress.textContent = val + '%';
+                    if (val === 100) clearInterval(tick);
+                }, 80);
+            });
+
+            // Копиране на URL на текущото лого
+            document.querySelectorAll('.copy-url-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const url = btn.dataset.url;
+                    try {
+                        await navigator.clipboard.writeText(url);
+                        btn.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Копирано';
+                        setTimeout(() => btn.innerHTML = '<i class="bi bi-link-45deg me-1"></i>Копирай URL', 1500);
+                    } catch { /* noop */ }
+                });
+            });
+        })();
+    </script>
+}

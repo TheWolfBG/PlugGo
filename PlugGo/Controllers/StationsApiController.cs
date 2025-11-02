@@ -1,7 +1,10 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
+using PlugGo.Models;
 
+[Authorize]
 [ApiController]
 [Route("api/stations")]
 public class StationsApiController : ControllerBase

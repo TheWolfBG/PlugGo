@@ -18,6 +18,7 @@ namespace PlugGo.Data
         public DbSet<Prediction> Predictions { get; set; }
         public DbSet<UserProfile> UserProfiles { get; set; }
         public DbSet<StationRequestPhoto> StationRequestPhotos => Set<StationRequestPhoto>();
+        public DbSet<AppAsset> AppAssets { get; set; } = default!;
 
 
     }

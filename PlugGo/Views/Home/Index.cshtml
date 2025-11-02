@@ -1,446 +1,122 @@
 ﻿@{
     ViewData["Title"] = "PlugGo — Начало";
-    // Път към логото: сложи своя файл в wwwroot/images/
-    var logoPath = Url.Content("~/images/pluggo-logo.png"); // ако е .png — смени разширението
 }
 
-<style>
-    /* ---------- Base / Reset ---------- */
-    :root {
-        --bg: #0b1020;
-        --bg-2: #0e152b;
-        --card: #121a34;
-        --txt: #e9f2ff;
-        --muted: #a9b6d3;
-        --acc: #2ee6a6; /* неон-зелено (електро) */
-        --acc-2: #60a5fa; /* син за вторични нюанси */
-        --ring: 0 0 0 3px color-mix(in oklab, var(--acc), transparent 70%);
-    }
+@section Styles {
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+}
 
-    * {
-        box-sizing: border-box
-    }
+<main id="content" role="main">
 
-    html, body {
-        height: 100%
-    }
-
-    body {
-        margin: 0;
-        font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
-        color: var(--txt);
-        background: radial-gradient(1200px 600px at 10% -10%, rgba(46,230,166,.25), transparent 60%), radial-gradient(1200px 600px at 110% 10%, rgba(96,165,250,.20), transparent 60%), linear-gradient(180deg, var(--bg), var(--bg-2));
-        overflow-x: hidden;
-    }
-
-    a {
-        color: var(--acc-2);
-        text-decoration: none
-    }
-
-        a:hover {
-            text-decoration: underline
-        }
-
-    /* ---------- Fancy header ---------- */
-    .nav {
-        position: sticky;
-        top: 0;
-        z-index: 20;
-        background: color-mix(in oklab, var(--bg-2), black 5%);
-        backdrop-filter: blur(6px);
-        border-bottom: 1px solid rgba(255,255,255,.06);
-    }
-
-    .nav-inner {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 12px 20px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        justify-content: space-between;
-    }
-
-    .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-weight: 700;
-        letter-spacing: .2px;
-    }
-
-        .brand img {
-            width: 40px;
-            height: 40px;
-            filter: drop-shadow(0 0 6px rgba(46,230,166,.5));
-        }
-
-        .brand span {
-            font-size: 18px
-        }
-
-    .nav-actions {
-        display: flex;
-        gap: 10px;
-        align-items: center
-    }
-
-    .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 10px 16px;
-        border-radius: 14px;
-        border: 1px solid rgba(255,255,255,.08);
-        background: #0f1732;
-        color: var(--txt);
-        cursor: pointer;
-        transition: .2s transform,.2s box-shadow,.2s background;
-        text-decoration: none;
-        font-weight: 600;
-    }
-
-        .btn:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 10px 30px rgba(0,0,0,.25)
-        }
-
-    .btn-primary {
-        background: linear-gradient(90deg, var(--acc), #3cf2c2);
-        color: #04120d;
-        border: none;
-    }
-
-        .btn-primary:hover {
-            box-shadow: 0 10px 40px rgba(46,230,166,.35)
-        }
-
-    .btn-ghost {
-        background: transparent
-    }
-
-    /* ---------- Hero ---------- */
-    .hero {
-        position: relative;
-        isolation: isolate;
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: clamp(48px, 6vw, 96px) 20px 40px;
-        display: grid;
-        grid-template-columns: 1.1fr .9fr;
-        gap: 32px;
-        align-items: center;
-    }
-
-        .hero h1 {
-            font-size: clamp(34px, 5vw, 64px);
-            line-height: 1.05;
-            margin: .1em 0 .35em;
-            letter-spacing: .2px;
-            text-shadow: 0 8px 30px rgba(0,0,0,.35);
-        }
-
-    .accent {
-        background: linear-gradient(90deg, var(--acc), var(--acc-2));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-    }
-
-    .hero p {
-        font-size: clamp(16px, 2.2vw, 20px);
-        color: var(--muted);
-        max-width: 60ch;
-        margin: 0 0 24px;
-    }
-
-    .cta {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap
-    }
-
-    /* Floating logo badge */
-    .logo-badge {
-        width: min(420px, 90%);
-        aspect-ratio: 1/1;
-        border-radius: 28px;
-        background: radial-gradient(60% 60% at 30% 20%, rgba(46,230,166,.22), transparent 60%), radial-gradient(60% 60% at 80% 0%, rgba(96,165,250,.20), transparent 60%), var(--card);
-        border: 1px solid rgba(255,255,255,.06);
-        display: grid;
-        place-items: center;
-        margin-inline: auto;
-        box-shadow: 0 20px 60px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.03);
-        position: relative;
-        overflow: hidden;
-    }
-
-        .logo-badge img {
-            width: 64%;
-            height: auto;
-            filter: drop-shadow(0 0 20px rgba(46,230,166,.6));
-            transform: translateZ(0);
-            animation: float 6s ease-in-out infinite;
-        }
-
-    .glow {
-        position: absolute;
-        inset: -40% -40% auto auto;
-        width: 120%;
-        height: 120%;
-        background: radial-gradient(50% 50% at 50% 50%, rgba(46,230,166,.2), transparent 60%);
-        filter: blur(30px);
-        opacity: .6;
-        pointer-events: none;
-        animation: pulse 5.5s ease-in-out infinite;
-    }
-    @@keyframes float {
-        0%,100%
-
-    {
-        transform: translateY(0)
-    }
-
-    50% {
-        transform: translateY(-8px)
-    }
-
-    }
-    @@keyframes pulse {
-        0%,100%
-
-    {
-        opacity: .5;
-        transform: scale(1) rotate(0deg)
-    }
-
-    50% {
-        opacity: .9;
-        transform: scale(1.06) rotate(8deg)
-    }
-
-    }
-    @@media (max-width: 900px) {
-        .hero
-
-    {
-        grid-template-columns: 1fr;
-        text-align: center
-    }
-
-    .hero p {
-        margin-inline: auto
-    }
-
-    .cta {
-        justify-content: center
-    }
-
-    }
-
-    /* ---------- Features ---------- */
-    .section {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 24px 20px 64px
-    }
-
-    .kicker {
-        color: var(--acc);
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .18em;
-        font-size: 12px
-    }
-
-    .features {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0,1fr));
-        gap: 16px;
-        margin-top: 18px;
-    }
-
-    .card {
-        background: var(--card);
-        border: 1px solid rgba(255,255,255,.06);
-        border-radius: 18px;
-        padding: 18px;
-        box-shadow: 0 10px 30px rgba(0,0,0,.25);
-        transform: translateY(14px);
-        opacity: 0;
-        transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .6s;
-    }
-
-        .card.show {
-            transform: none;
-            opacity: 1
-        }
-
-        .card h3 {
-            margin: 6px 0 8px;
-            font-size: 18px
-        }
-
-    .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 10px;
-        border-radius: 999px;
-        background: rgba(46,230,166,.08);
-        border: 1px solid rgba(46,230,166,.25);
-        color: var(--acc);
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: .04em;
-    }
-
-    .muted {
-        color: var(--muted)
-    }
-
-    /* ---------- Stats (animated counters) ---------- */
-    .stats {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0,1fr));
-        gap: 16px;
-        margin-top: 18px;
-    }
-
-    .stat {
-        background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0)), var(--card);
-        border: 1px solid rgba(255,255,255,.06);
-        border-radius: 18px;
-        padding: 18px;
-        text-align: center;
-    }
-
-        .stat .num {
-            font-size: 34px;
-            font-weight: 800;
-            letter-spacing: .02em
-        }
-
-        .stat .lbl {
-            color: var(--muted)
-        }
-
-    @@media (max-width: 900px) {
-        .features
-
-    {
-        grid-template-columns: 1fr 1fr
-    }
-
-    .stats {
-        grid-template-columns: 1fr 1fr
-    }
-
-    }
-    @@media (max-width: 560px) {
-        .features
-
-    {
-        grid-template-columns: 1fr
-    }
-
-    .stats {
-        grid-template-columns: 1fr 1fr
-    }
-
-    }
-
-    /* ---------- Footer ---------- */
-    .footer {
-        margin-top: 48px;
-        padding: 30px 20px;
-        border-top: 1px solid rgba(255,255,255,.06);
-        color: var(--muted);
-        text-align: center;
-    }
-
-    /* Respect reduced motion */
-    @@media (prefers-reduced-motion: reduce) {
-        .logo-badge img, .glow
-
-    {
-        animation: none !important
-    }
-
-    .card {
-        transition: none
-    }
-
-    }
-</style>
-
-<header class="nav" role="navigation" aria-label="Primary">
-    <div class="nav-inner">
-        <a class="brand" href="@Url.Action("Index", "Home")" aria-label="PlugGo Home">
-            <img src="@logoPath" alt="PlugGo лого" onerror="this.style.display='none'">
-            <span>PlugGo</span>
-        </a>
-        <div class="nav-actions">
-            <a class="btn btn-ghost" href="@Url.Action("Index", "Map")">Намери станция</a>
-            <a class="btn btn-primary" href="@Url.Action("Create", "Reservations")">Резервирай</a>
-        </div>
-    </div>
-</header>
-
-<main id="content" role="main" class="stack">
-    <!-- HERO -->
     <section class="hero">
-        <div>
+        <div class="hero-left">
             <div class="kicker">Електромобили • Зареждане • Умни маршрути</div>
             <h1>
                 Зареждай и тръгвай <span class="accent">по-бързо</span> с <span class="accent">PlugGo</span>.
             </h1>
-            <p>
-                PlugGo е платформа за търсене и <strong>резервация на зарядни станции</strong> с
-                умни прогнози за натовареност и плавна навигация по <em>най-удобния</em> маршрут.
+            <p class="lead">
+                Търсиш станции от <strong>Google Maps</strong> и <strong>нашето приложение</strong>, виждаш жив статус,
+                правиш <strong>резервации</strong> и следваш маршрути с реален статус и ETA. AI предвижда пиковете и
+                избира най-удобните точки по пътя.
             </p>
-            <div class="cta">
-                <a class="btn btn-primary" href="@Url.Action("Index", "Stations")">Търси станции</a>
-                <a class="btn" href="@Url.Action("HowItWorks", "Home")">Как работи</a>
-            </div>
         </div>
 
-        <figure class="logo-badge" aria-labelledby="heroLogoCaption">
-            <span class="glow" aria-hidden="true"></span>
-            <img src="@logoPath" alt="Лого PlugGo — зарядна колонка и щепсел">
-            <figcaption id="heroLogoCaption" class="sr-only">Лого на PlugGo</figcaption>
-        </figure>
+        <aside class="hero-right" aria-label="Акценти">
+            <article class="mini-card">
+                <div class="mini-head">
+                    <span class="pill">AI прогнози</span>
+                    <strong>Кога е най-свободно?</strong>
+                </div>
+                <div class="mini-graph" aria-hidden="true">
+                    <span style="--h:28%"></span>
+                    <span style="--h:50%"></span>
+                    <span style="--h:36%"></span>
+                    <span style="--h:72%"></span>
+                    <span style="--h:44%"></span>
+                    <span style="--h:18%"></span>
+                    <span style="--h:26%"></span>
+                </div>
+                <p class="mini-note">Моделът прогнозира натовареността по часове и предлага алтернативи наблизо.</p>
+            </article>
+
+            <article class="mini-card">
+                <div class="mini-head">
+                    <span class="pill pill-blue">Резервации</span>
+                    <strong>Свободни слотове</strong>
+                </div>
+                <div class="ring" role="img" aria-label="Примерен капацитет 68%">
+                    <svg viewBox="0 0 36 36">
+                        <circle class="bg" cx="18" cy="18" r="15"></circle>
+                        <circle class="fg" cx="18" cy="18" r="15" style="--p:68"></circle>
+                    </svg>
+                    <span class="ring-num">68%</span>
+                </div>
+                <p class="mini-note">Резервирай конкретен конектор и пристигни точно навреме.</p>
+            </article>
+
+            <article class="mini-card">
+                <div class="mini-head">
+                    <span class="pill pill-teal">Източници</span>
+                    <strong>Google Maps + App</strong>
+                </div>
+                <ul class="badges" aria-label="Типове конектори">
+                    <li>AC</li>
+                    <li>DC</li>
+                    <li>CCS</li>
+                    <li>Type-2</li>
+                    <li>CHAdeMO</li>
+                </ul>
+                <p class="mini-note">Комбинираме публични данни и общностни добавяния за по-пълна карта.</p>
+            </article>
+        </aside>
     </section>
 
-    <!-- FEATURES -->
     <section class="section">
         <div class="kicker">Възможности</div>
-        <h2 style="margin:.35em 0 0.3em">Всичко за зареждането — на едно място</h2>
+        <h2 class="h2">Всичко за зареждането — на едно място</h2>
+
         <div class="features" id="features">
             <article class="card">
                 <span class="pill">Живо натоварване</span>
                 <h3>AI прогнози</h3>
-                <p class="muted">Модел предвижда часовете пик и предлага най-свободните станции наоколо.</p>
+                <p class="muted">Предвиждаме пикови часове и предлагаме най-свободните станции наоколо.</p>
             </article>
+
             <article class="card">
-                <span class="pill">Резервации</span>
+                <span class="pill pill-blue">Резервации</span>
                 <h3>Запази слот</h3>
-                <p class="muted">Бързо резервирай конкретен конектор и пристигни точно навреме.</p>
+                <p class="muted">Резервираш конкретен конектор и зареждаш без чакане.</p>
             </article>
+
             <article class="card">
-                <span class="pill">Навигация</span>
+                <span class="pill pill-teal">Навигация</span>
                 <h3>Маршрути с заряд</h3>
-                <p class="muted">Оптимизирани пътища през станции по Google Maps с реален статус.</p>
+                <p class="muted">Оптимизирани пътища през станции по Google Maps с реален статус и ETA.</p>
+            </article>
+
+            <article class="card">
+                <span class="pill">Общност</span>
+                <h3>Форум & отзиви</h3>
+                <p class="muted">Съвети, рейтинги и репорти за станции от реални шофьори.</p>
+            </article>
+
+            <article class="card">
+                <span class="pill pill-teal">Още станции</span>
+                <h3>Добави своя</h3>
+                <p class="muted">Безплатно публикуване на локация + базови статистики за посещаемост.</p>
+            </article>
+
+            <article class="card">
+                <span class="pill pill-blue">Източници</span>
+                <h3>Google Maps + App</h3>
+                <p class="muted">Съчетаваме публични и общностни данни за пълнота и актуалност.</p>
             </article>
         </div>
     </section>
 
-    <!-- STATS -->
     <section class="section" aria-labelledby="statsTitle">
         <div class="kicker">Статистика</div>
-        <h2 id="statsTitle" style="margin:.35em 0 0.3em">PlugGo накратко</h2>
+        <h2 id="statsTitle" class="h2">PlugGo накратко</h2>
         <div class="stats">
             <div class="stat">
                 <div class="num" data-count="1240">0</div>
@@ -466,65 +142,29 @@
     <small>© @DateTime.Now.Year PlugGo • Зареждай умно. Движи се свободно.</small>
 </footer>
 
-<script>
-    // IntersectionObserver за плавно появяване на feature карти
-    const io = new IntersectionObserver((entries) => {
-        entries.forEach(e => {
-            if (e.isIntersecting) {
-                e.target.classList.add('show');
-                io.unobserve(e.target);
-            }
-        });
-    }, { rootMargin: "0px 0px -10% 0px", threshold: .1 });
+@section Scripts {
+    <script>
+        /* Плавно показване на feature картите */
+        const io = new IntersectionObserver((es)=>es.forEach(e=>{
+          if(e.isIntersecting){ e.target.classList.add('show'); io.unobserve(e.target); }
+        }),{threshold:.15, rootMargin:"0px 0px -10% 0px"});
+        document.querySelectorAll('.card').forEach(c=>io.observe(c));
 
-    document.querySelectorAll('.card').forEach(el => io.observe(el));
-
-    // Animated counters (напр. stats)
-    function animateCount(el, to, dur = 1300){
-        const isFloat = String(to).includes('.');
-        const start = 0;
-        const startTime = performance.now();
-        const ease = t => 1 - Math.pow(1 - t, 3); // cubic out
-        function frame(now){
-            const p = Math.min(1, (now - startTime) / dur);
-            const val = start + (to - start) * ease(p);
-            el.textContent = isFloat ? val.toFixed(1) : Math.round(val);
-            if (p < 1) requestAnimationFrame(frame);
+        /* Анимирани броячи */
+        function animCount(el, to, dur=1200){
+          const isFloat = (to+"").includes(".");
+          const t0 = performance.now(); const ease = t=>1-Math.pow(1-t,3);
+          const step = (now)=>{
+            const p = Math.min(1, (now-t0)/dur);
+            const v = to*ease(p);
+            el.textContent = isFloat ? v.toFixed(1) : Math.round(v);
+            if(p<1) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
         }
-        requestAnimationFrame(frame);
-    }
-    const statsIo = new IntersectionObserver((entries)=>{
-        entries.forEach(e=>{
-            if(e.isIntersecting){
-                const num = e.target.querySelector('.num');
-                const target = parseFloat(num.dataset.count);
-                animateCount(num, target);
-                statsIo.unobserve(e.target);
-            }
-        });
-    }, { threshold:.6 });
-    document.querySelectorAll('.stat').forEach(s=>statsIo.observe(s));
-
-    // Малък hover ефект за бутоните
-    document.querySelectorAll('.btn').forEach(btn=>{
-        btn.addEventListener('mousemove', (ev)=>{
-            const r = btn.getBoundingClientRect();
-            const x = ev.clientX - r.left, y = ev.clientY - r.top;
-            btn.style.setProperty('--mx', x+'px');
-            btn.style.setProperty('--my', y+'px');
-        });
-    });
-
-    // Клавишна навигация фокус ring
-    document.addEventListener('keydown', e=>{
-        if(e.key === 'Tab') document.body.classList.add('show-outlines');
-    });
-</script>
-
-<!-- Малко прогресивно подобрение за стил на фокуса -->
-<style>
-    .show-outlines .btn, .show-outlines a:focus {
-        outline: var(--ring);
-        outline-offset: 2px;
-    }
-</style>
+        const sIo = new IntersectionObserver((es)=>es.forEach(e=>{
+          if(e.isIntersecting){ const el=e.target.querySelector('.num'); animCount(el, parseFloat(el.dataset.count)); sIo.unobserve(e.target); }
+        }),{threshold:.6});
+        document.querySelectorAll('.stat').forEach(s=>sIo.observe(s));
+    </script>
+}

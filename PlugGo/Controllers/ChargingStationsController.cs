@@ -1,157 +1,158 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+﻿using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 using PlugGo.Models;
 
 namespace PlugGo.Controllers
 {
+    [Authorize] 
     public class ChargingStationsController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly UserManager<IdentityUser> _userManager;
 
-        public ChargingStationsController(ApplicationDbContext context)
+        public ChargingStationsController(ApplicationDbContext context, UserManager<IdentityUser> userManager)
         {
             _context = context;
+            _userManager = userManager;
         }
 
-        // GET: ChargingStations
         public async Task<IActionResult> Index()
         {
-            return View(await _context.ChargingStations.ToListAsync());
+            var userId = _userManager.GetUserId(User);
+            var isAdmin = User.IsInRole("Admin");
+
+            var query = _context.ChargingStations.AsQueryable();
+
+            if (!isAdmin)
+                query = query.Where(s => s.OwnerId == userId);
+
+            query = query.Where(s => s.IsApproved);
+
+            var items = await query
+                .OrderByDescending(s => s.CreatedAt)
+                .ToListAsync();
+
+            return View(items);
         }
 
-        // GET: ChargingStations/Details/5
+        // Детайли (само собственик или админ)
         public async Task<IActionResult> Details(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
-            var chargingStation = await _context.ChargingStations
-                .FirstOrDefaultAsync(m => m.Id == id);
-            if (chargingStation == null)
-            {
-                return NotFound();
-            }
+            var station = await _context.ChargingStations.FirstOrDefaultAsync(m => m.Id == id);
+            if (station == null) return NotFound();
 
-            return View(chargingStation);
+            if (!User.IsInRole("Admin") && station.OwnerId != _userManager.GetUserId(User))
+                return Forbid();
+
+            return View(station);
         }
 
-        // GET: ChargingStations/Create
         public IActionResult Create()
         {
-            return View();
+            return RedirectToAction("Create", "StationRequests");
         }
 
-        // POST: ChargingStations/Create
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Name,Address,Lat,Lng,OpeningHours,ConnectorTypesCsv,Source,CreatedAt")] ChargingStation chargingStation)
-        {
-            if (ModelState.IsValid)
-            {
-                _context.Add(chargingStation);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
-            }
-            return View(chargingStation);
-        }
-
-        // GET: ChargingStations/Edit/5
+        [HttpGet]
         public async Task<IActionResult> Edit(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
-            var chargingStation = await _context.ChargingStations.FindAsync(id);
-            if (chargingStation == null)
-            {
-                return NotFound();
-            }
-            return View(chargingStation);
+            var station = await _context.ChargingStations.FindAsync(id);
+            if (station == null) return NotFound();
+
+            if (!User.IsInRole("Admin") && station.OwnerId != _userManager.GetUserId(User))
+                return Forbid();
+
+            return View(station);
         }
 
-        // POST: ChargingStations/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Address,Lat,Lng,OpeningHours,ConnectorTypesCsv,Source,CreatedAt")] ChargingStation chargingStation)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Address,Lat,Lng,OpeningHours,ConnectorTypesCsv,Description")] ChargingStation form)
         {
-            if (id != chargingStation.Id)
-            {
-                return NotFound();
-            }
+            if (id != form.Id) return NotFound();
 
-            if (ModelState.IsValid)
+            var live = await _context.ChargingStations.FindAsync(id);
+            if (live == null) return NotFound();
+
+            if (!User.IsInRole("Admin") && live.OwnerId != _userManager.GetUserId(User))
+                return Forbid();
+
+            if (!ModelState.IsValid) return View(form);
+
+            var req = new StationRequest
             {
-                try
-                {
-                    _context.Update(chargingStation);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!ChargingStationExists(chargingStation.Id))
-                    {
-                        return NotFound();
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-                return RedirectToAction(nameof(Index));
-            }
-            return View(chargingStation);
+                Action = StationRequestAction.Update,
+                ChargingStationId = live.Id,
+                UserId = _userManager.GetUserId(User)!,
+                Name = form.Name,
+                Address = form.Address,
+                Lat = form.Lat,
+                Lng = form.Lng,
+                OpeningHours = form.OpeningHours,
+                ConnectorTypesCsv = form.ConnectorTypesCsv,
+                Description = form.Description,
+                Status = StationRequestStatus.Pending
+            };
+
+            _context.StationRequests.Add(req);
+            await _context.SaveChangesAsync();
+
+            TempData["Info"] = "Заявката за промяна е изпратена за одобрение.";
+            return RedirectToAction(nameof(Index));
         }
 
-        // GET: ChargingStations/Delete/5
+        [HttpGet]
         public async Task<IActionResult> Delete(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
-            var chargingStation = await _context.ChargingStations
-                .FirstOrDefaultAsync(m => m.Id == id);
-            if (chargingStation == null)
-            {
-                return NotFound();
-            }
+            var station = await _context.ChargingStations.FirstOrDefaultAsync(m => m.Id == id);
+            if (station == null) return NotFound();
 
-            return View(chargingStation);
+            if (!User.IsInRole("Admin") && station.OwnerId != _userManager.GetUserId(User))
+                return Forbid();
+
+            return View(station);
         }
 
-        // POST: ChargingStations/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var chargingStation = await _context.ChargingStations.FindAsync(id);
-            if (chargingStation != null)
+            var station = await _context.ChargingStations.FindAsync(id);
+            if (station == null) return NotFound();
+
+            if (!User.IsInRole("Admin") && station.OwnerId != _userManager.GetUserId(User))
+                return Forbid();
+
+            var req = new StationRequest
             {
-                _context.ChargingStations.Remove(chargingStation);
-            }
+                Action = StationRequestAction.Delete,
+                ChargingStationId = station.Id,
+                UserId = _userManager.GetUserId(User)!,
+                Name = station.Name,
+                Address = station.Address,
+                Lat = station.Lat,
+                Lng = station.Lng,
+                OpeningHours = station.OpeningHours,
+                ConnectorTypesCsv = station.ConnectorTypesCsv,
+                Description = station.Description,
+                Status = StationRequestStatus.Pending
+            };
 
+            _context.StationRequests.Add(req);
             await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
-        }
 
-        private bool ChargingStationExists(int id)
-        {
-            return _context.ChargingStations.Any(e => e.Id == id);
+            TempData["Info"] = "Заявката за изтриване е изпратена за одобрение.";
+            return RedirectToAction(nameof(Index));
         }
     }
 }

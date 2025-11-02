@@ -1,69 +1,63 @@
-﻿@model ChargingStation
-
+﻿@model PlugGo.Models.ChargingStation
 @{
-    ViewData["Title"] = "Edit";
+    ViewData["Title"] = "Изпрати промяна";
 }
+<h1>Предложи промени за „@Model.Name“</h1>
+<p class="text-muted">
+    Попълни желаните промени и изпрати. Администратор ще одобри преди да влязат в сила.
+</p>
 
-<h1>Edit</h1>
-
-<h4>ChargingStation</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Edit">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <input type="hidden" asp-for="Id" />
-            <div class="form-group">
-                <label asp-for="Name" class="control-label"></label>
-                <input asp-for="Name" class="form-control" />
-                <span asp-validation-for="Name" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Address" class="control-label"></label>
-                <input asp-for="Address" class="form-control" />
-                <span asp-validation-for="Address" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Lat" class="control-label"></label>
-                <input asp-for="Lat" class="form-control" />
-                <span asp-validation-for="Lat" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Lng" class="control-label"></label>
-                <input asp-for="Lng" class="form-control" />
-                <span asp-validation-for="Lng" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="OpeningHours" class="control-label"></label>
-                <input asp-for="OpeningHours" class="form-control" />
-                <span asp-validation-for="OpeningHours" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="ConnectorTypesCsv" class="control-label"></label>
-                <input asp-for="ConnectorTypesCsv" class="form-control" />
-                <span asp-validation-for="ConnectorTypesCsv" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Source" class="control-label"></label>
-                <select asp-for="Source" class="form-control"></select>
-                <span asp-validation-for="Source" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="CreatedAt" class="control-label"></label>
-                <input asp-for="CreatedAt" class="form-control" />
-                <span asp-validation-for="CreatedAt" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <input type="submit" value="Save" class="btn btn-primary" />
-            </div>
-        </form>
+<form asp-action="Edit" method="post">
+    <input type="hidden" asp-for="Id" />
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
     </div>
-</div>
 
-<div>
-    <a asp-action="Index">Back to List</a>
-</div>
+    <div class="mb-3">
+        <label asp-for="Address" class="form-label"></label>
+        <input asp-for="Address" class="form-control" />
+        <span asp-validation-for="Address" class="text-danger"></span>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="Lat" class="form-label"></label>
+            <input asp-for="Lat" class="form-control" />
+            <span asp-validation-for="Lat" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Lng" class="form-label"></label>
+            <input asp-for="Lng" class="form-control" />
+            <span asp-validation-for="Lng" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="OpeningHours" class="form-label"></label>
+        <input asp-for="OpeningHours" class="form-control" />
+        <span asp-validation-for="OpeningHours" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="ConnectorTypesCsv" class="form-label"></label>
+        <input asp-for="ConnectorTypesCsv" class="form-control" />
+        <span asp-validation-for="ConnectorTypesCsv" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+
+    <button class="btn btn-primary" type="submit">Изпрати за одобрение</button>
+    <a class="btn btn-secondary" asp-action="Index">Назад</a>
+</form>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
 }

@@ -72,9 +72,8 @@ namespace PlugGo.Controllers
             try
             {
                 _db.StationRequests.Add(req);
-                await _db.SaveChangesAsync(); // нужен е Id за снимките
+                await _db.SaveChangesAsync(); 
 
-                // ---- Снимки -> база данни (BLOB) ----
                 if (photos is { Count: > 0 })
                 {
                     const long maxSize = 10 * 1024 * 1024; // 10MB/снимка

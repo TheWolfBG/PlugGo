@@ -1,7 +1,6 @@
 ﻿@{
     ViewData["Title"] = "Карта";
 }
-
 <link rel="stylesheet" href="~/css/map.css" asp-append-version="true" />
 
 <div class="container py-3">
@@ -27,7 +26,6 @@
         </div>
     </div>
 
-    <!-- Нов превключвател със стрелки: Всички / Google / App -->
     <div class="source-switcher" aria-label="Превключване на източник">
         <button class="switch-btn" id="btnPrev" title="Предишен" aria-label="Предишен">&#8592;</button>
         <span class="switch-label" id="sourceLabel">Всички</span>
@@ -44,10 +42,8 @@
 @section Scripts {
     <script>
         /* =========================
-           Данни за App (одобрени) станции
+           Данни за App станции (одобрени)
         ========================= */
-        // Очаква се ViewBag.AppStationsApproved или Model.AppStationsApproved
-        // Формат: [{ id, name, lat, lng, address, imageUrl, openingHours, description, connectors }]
         const appStations = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
                                     ViewBag.AppStationsApproved ?? (Model?.AppStationsApproved ?? new List<object>())
                     ));
@@ -62,8 +58,8 @@
         const KW=['заряд','charging','charge','електричес','електромоб',' ev','ev ','plug','зареждане'];
 
         let map, places, autocomplete, geocoder, cluster=null;
-        const markersById = new Map();     // Google маркери по place_id
-        const markersApp = new Map();      // App маркери по id
+        const markersById = new Map();   // Google маркери по place_id
+        const markersApp = new Map();    // App маркери по id
         let inflightId = 0, fetching = false;
         let lastViewport = { center:null, zoom:null };
 
@@ -86,6 +82,82 @@
         function setBusy(b,t){ fetching=b; document.getElementById('spin').style.display=b?'inline-block':'none'; if(t) document.getElementById('statusText').textContent=t; }
         function showZoomHint(){ document.getElementById('statusText').textContent = `Увеличете към град (zoom ≥ ${MIN_ZOOM_TO_SEARCH}), за да видите станции.`; }
         function debounce(fn,d){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), d); }; }
+
+        /* ---- Нормализиране на работно време (без рязане) ---- */
+        function tryParseHours(raw) {
+          if (!raw) return null;
+          if (typeof raw === 'string') {
+            const t = raw.trim();
+            if (!t) return null;
+            if (/^(24\/7|24h|24ч|нонстоп|nonstop)$/i.test(t)) return { is247: true };
+            if (t.startsWith('{') || t.startsWith('[')) {
+              try { return JSON.parse(t.replace(/'/g,'"')); } catch { return { text: t }; }
+            }
+            return { text: t };
+          }
+          if (typeof raw === 'object') return raw;
+          return null;
+        }
+
+        function buildHoursHtml(raw) {
+          const v = tryParseHours(raw);
+          if (!v) {
+            return `
+              <div class="iw-hours">
+                <div class="iw-hours__label">Работно време</div>
+                <div class="iw-hours__empty">—</div>
+              </div>`;
+          }
+
+          if (v.is247 || v.is24 || v.nonstop) {
+            return `
+              <div class="iw-hours">
+                <div class="iw-hours__label">Работно време</div>
+                <div class="iw-hours__badge">Работи 24/7</div>
+              </div>`;
+          }
+
+          if (v.text) {
+            const safe = String(v.text).replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            return `
+              <div class="iw-hours">
+                <button class="iw-hours__toggle" type="button" data-action="toggle-hours">
+                  <span>Работно време</span>
+                  <svg class="iw-hours__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+                </button>
+                <div class="iw-hours__content" data-hours-content>
+                  <div class="iw-hours__text">${safe}</div>
+                </div>
+              </div>`;
+          }
+
+          const days = (v.days || v.week || {});
+          const order = [['mon','Пон'],['tue','Вто'],['wed','Сря'],['thu','Чет'],['fri','Пет'],['sat','Съб'],['sun','Нед']];
+          const rows = order.map(([k, lab]) => {
+            const d = days[k] ?? days[k?.toUpperCase?.()] ?? null;
+            if (!d) return `<tr><th>${lab}</th><td>—</td></tr>`;
+            if (typeof d === 'string') return `<tr><th>${lab}</th><td>${d}</td></tr>`;
+            if (typeof d === 'boolean') return `<tr><th>${lab}</th><td>${d ? 'Отворено' : 'Затворено'}</td></tr>`;
+            const a = Array.isArray(d) ? d[0] : d;
+            const from = a?.from ?? a?.open ?? a?.start ?? '';
+            const to   = a?.to   ?? a?.close ?? a?.end   ?? '';
+            const val  = (from && to) ? `${from} – ${to}` : '—';
+            return `<tr><th>${lab}</th><td>${val}</td></tr>`;
+          }).join('');
+
+          return `
+            <div class="iw-hours">
+              <button class="iw-hours__toggle" type="button" data-action="toggle-hours">
+                <span>Работно време</span>
+                <svg class="iw-hours__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+              </button>
+              <div class="iw-hours__content" data-hours-content>
+                <div class="iw-scroll">
+                  <table class="hours-table"><tbody>${rows}</tbody></table>
+                </div>
+              </div>
+            </div>`;
+        }
 
         /* =========================
            Geo helpers
@@ -117,9 +189,11 @@
             <g filter="url(#s)"><path d="M32 60s18-19 18-32A18 18 0 1 0 14 28c0 13 18 32 18 32z" fill="${fill}" stroke="white" stroke-width="2"/><circle cx="32" cy="28" r="7" fill="white"/></g>
           </svg>`);
 
+        /* ---------- Google маркери ---------- */
         function getOrCreateMarker(place){
           let m = markersById.get(place.place_id);
           if (m) return m;
+
           m = new google.maps.Marker({
             position: place.geometry.location,
             title: place.name,
@@ -127,89 +201,34 @@
             opacity:0, map
           });
           requestAnimationFrame(()=>m.setOpacity(1));
-          const addr=place.vicinity||place.formatted_address||'—';
-          const info=new google.maps.InfoWindow({content:`<div style="min-width:240px"><h6 style="margin:0 0 6px 0">${place.name}</h6><div><strong>Адрес:</strong> ${addr}</div><div style="margin-top:6px"><a href="https://www.google.com/maps/place/?q=place_id:${place.place_id}" target="_blank" rel="noopener">Отвори в Google Maps</a></div></div>`});
+
+          const addr = place.vicinity || place.formatted_address || '—';
+          const coords = `${place.geometry.location.lat().toFixed(5)}, ${place.geometry.location.lng().toFixed(5)}`;
+
+          const html = `
+            <div class="iw-card">
+              <button class="iw-x" title="Затвори">✕</button>
+              <div class="iw-header">
+                <div class="iw-pin">⚡</div>
+                <div class="iw-title">${escapeHtml(place.name || 'Станция')}</div>
+              </div>
+              <div class="iw-body">
+                <div class="iw-row">
+                  <div class="iw-meta iw-addr"><strong>Адрес:</strong> ${escapeHtml(addr)}</div>
+                  <div class="iw-meta"><strong>Координати:</strong> ${coords}</div>
+                  <div class="iw-meta"><a class="iw-btn" href="https://www.google.com/maps/place/?q=place_id:${place.place_id}" target="_blank" rel="noopener">Отвори в Google Maps</a></div>
+                </div>
+              </div>
+            </div>`;
+
+          const info = new google.maps.InfoWindow({ content: html, pixelOffset: new google.maps.Size(0, -8) });
+          info.addListener('domready', () => bindInfoWindowInteractions(info));
           m.addListener('click',()=>info.open({map,anchor:m}));
           markersById.set(place.place_id,m);
           return m;
         }
 
-              function formatOpeningHours(raw) {
-          if (raw == null) return '—';
-
-          // Ако е string – опитай да го парснеш
-          if (typeof raw === 'string') {
-            const t = raw.trim();
-            if (!t) return '—';
-            if (/^(24\/7|24h|24ч|нонстоп|nonstop)$/i.test(t)) return '24/7';
-            if (t.startsWith('{') || t.startsWith('[')) {
-              try { raw = JSON.parse(t.replace(/'/g,'"')); }
-              catch { return t; }
-            } else return t;
-          }
-
-          // Ако вече е обект
-          const v = raw || {};
-          const daysObj = v.days || v.week || {};
-          const is247 = !!(v.is247 || v.is24 || v.is24h || v.nonstop);
-
-          // Ако няма дни и има 24/7 флаг → директно
-          if (is247 && (!daysObj || !Object.keys(daysObj).length)) return '24/7';
-
-          const order = [
-            ['mon','Пон'], ['tue','Вто'], ['wed','Сря'],
-            ['thu','Чет'], ['fri','Пет'], ['sat','Съб'], ['sun','Нед']
-          ];
-
-          function valToRange(x) {
-            if (x == null) return '—';
-            if (typeof x === 'string') return x;
-            if (typeof x === 'boolean') return x ? 'отворено' : 'затворено';
-            if (Array.isArray(x)) return x.length ? valToRange(x[0]) : '—';
-            if (typeof x === 'object') {
-              const o = x.open ?? x.from ?? x.start ?? x.begin;
-              const c = x.close ?? x.to ?? x.end ?? x.finish;
-              if (o && c) return `${o}-${c}`;
-            }
-            return '—';
-          }
-
-          const perDay = order.map(([k, label]) => {
-            const val = daysObj[k] ?? daysObj[k.toUpperCase()] ?? daysObj[label] ?? null;
-            return { label, range: valToRange(val) };
-          });
-
-          // Ако всички са еднакви
-          const first = perDay[0]?.range ?? '—';
-          const allSame = perDay.every(d => d.range === first);
-          if (allSame && first !== '—') {
-            return (first === 'отворено' || first === 'затворено') ? first : `Всеки ден ${first}`;
-          }
-
-          // Групиране на дни
-          const groups = [];
-          let s = 0;
-          for (let i = 1; i <= perDay.length; i++) {
-            if (i === perDay.length || perDay[i].range !== perDay[s].range) {
-              groups.push({ from: s, to: i - 1, range: perDay[s].range });
-              s = i;
-            }
-          }
-
-          const parts = groups
-            .filter(g => g.range !== '—')
-            .map(g => {
-              const a = perDay[g.from].label;
-              const b = perDay[g.to].label;
-              const span = g.from === g.to ? a : `${a}–${b}`;
-              return `${span} ${g.range}`;
-            });
-
-          if (parts.length) return parts.join('; ');
-          return is247 ? '24/7' : '—';
-        }
-
-        /* ---------- Маркери за App станции ---------- */
+        /* ---------- App маркери ---------- */
         function createOrUpdateAppMarkers(){
           if (!Array.isArray(appStations)) return;
 
@@ -228,66 +247,121 @@
 
             const safe = v => (v ? String(v).replace(/</g,'&lt;').replace(/>/g,'&gt;') : '');
             const coords = `${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
-            const hrs  = formatOpeningHours(s.openingHours);
-            const desc = safe(s.description)  || '—';
-            const conn = (safe(s.connectors) || '—').replace(/,/g, ', ');
-            const img  = s.imageUrl
-              ? `<img class="iw-img" src="${safe(s.imageUrl)}" alt="Снимка" style="width:100%;height:auto;border-radius:8px;margin-top:.35rem">`
-              : '';
+            const desc   = safe(s.description) || '—';
+            const chips  = (safe(s.connectors)||'').split(',').map(c=>c.trim()).filter(Boolean).map(c=>`<span class="iw-chip">${c}</span>`).join('');
+            const hoursHtml = buildHoursHtml(s.openingHours);
 
             const html = `
-              <div class="iw-content" style="max-width:300px">
-                <div class="iw-title" style="font-weight:700;margin-bottom:.35rem">${safe(s.name) || 'Станция'}</div>
-                <div><strong>Координати:</strong> ${coords}</div>
-                <div><strong>Работно време:</strong> ${hrs}</div>
-                <div><strong>Конектори:</strong> ${conn}</div>
-                <div style="margin-top:.25rem"><strong>Описание:</strong> ${desc}</div>
-                ${img}
+              <div class="iw-card">
+                <button class="iw-x" title="Затвори">✕</button>
+                <div class="iw-header">
+                  <div class="iw-pin">⚡</div>
+                  <div class="iw-title">${safe(s.name) || 'Станция'}</div>
+                </div>
+
+                <div class="iw-body">
+                  <div class="iw-row">
+                    ${s.imageUrl ? `<img class="iw-photo" src="${safe(s.imageUrl)}" alt="Снимка">` : ``}
+                    <div class="iw-meta iw-addr"><strong>Адрес:</strong> ${safe(s.address) || '—'}</div>
+                    <div class="iw-meta"><strong>Координати:</strong> ${coords}</div>
+                    ${hoursHtml}
+                    <div class="iw-meta"><strong>Описание:</strong> <span class="iw-desc">${desc}</span></div>
+                    ${chips ? `<div class="iw-chips">${chips}</div>` : ``}
+                  </div>
+                </div>
+
+                <div class="iw-footer">
+                  <a class="iw-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coords)}" target="_blank" rel="noopener">Отвори в Google Maps</a>
+                </div>
               </div>`;
 
-            const info = new google.maps.InfoWindow({ content: html });
+            const info = new google.maps.InfoWindow({ content: html, pixelOffset: new google.maps.Size(0, -8) });
+            info.addListener('domready', () => bindInfoWindowInteractions(info));
             m.addListener('click', () => info.open({ map, anchor: m }));
-
             markersApp.set(s.id, m);
           }
         }
 
+        function bindInfoWindowInteractions(info) {
+          // последната отворена карта
+          const cards = document.querySelectorAll('.gm-style .gm-style-iw-c .iw-card');
+          const card  = cards.length ? cards[cards.length - 1] : null;
+          if (!card) return;
+
+          // нашият X
+          const x = card.querySelector('.iw-x');
+          if (x) x.onclick = () => info.close();
+
+          // „Работно време“ – отворено по подразбиране
+          const toggle  = card.querySelector('[data-action="toggle-hours"]');
+          const content = card.querySelector('[data-hours-content]');
+          const chev    = card.querySelector('.iw-hours__chev');
+
+
+
+          if (content && !content.classList.contains('open')) {
+            content.classList.add('open');
+            if (chev) chev.style.transform = 'rotate(180deg)';
+          }
+          if (toggle && content) {
+            toggle.addEventListener('click', () => {
+              content.classList.toggle('open');
+              if (chev) chev.style.transform =
+                content.classList.contains('open') ? 'rotate(180deg)' : 'rotate(0deg)';
+            });
+          }
+
+          // Блокирай zoom на картата САМО във вътрешните скрол елементи
+          const block = (e) => { e.stopPropagation(); e.preventDefault(); }; // <= добавяме preventDefault
+          const events = ['wheel','mousewheel','DOMMouseScroll','touchmove'];
+
+              // скрол зона — спираме само „пробиването“ към картата, НЕ и default скрола
+        const scrollers = card.querySelectorAll('.iw-scroll');
+        const stopOnly = (e) => e.stopPropagation();
+
+        scrollers.forEach(el => {
+          // колелце/тъчпад
+          ['wheel','mousewheel','DOMMouseScroll'].forEach(ev => {
+            el.addEventListener(ev, stopOnly, { passive: true });
+          });
+          // touch вертикален скрол
+          el.addEventListener('touchmove', stopOnly, { passive: true });
+        });
+
+
+          // и самият разгъваем контейнер, ако има преливане
+          if (content) {
+            events.forEach(ev => content.addEventListener(ev, block, { passive:false }));
+          }
+        }
+
+
+
+        /* escape за имена/адреси от Google */
+        function escapeHtml(t){return (t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+        /* Видимост по филтър */
         function applyVisibilityByFilter(){
           const b=map.getBounds();
           const mode = sources[sourceIndex]; // "Всички" | "Google" | "App"
 
-          // Google
           markersById.forEach(m=>{
             const vis = (!b) ? true : inBounds(b, m.getPosition());
             const show = (mode==='Всички' || mode==='Google') && vis;
             if (m.getVisible() !== show) m.setVisible(show);
           });
-
-          // App
           markersApp.forEach(m=>{
             const vis = (!b) ? true : inBounds(b, m.getPosition());
             const show = (mode==='Всички' || mode==='App') && vis;
             if (m.getVisible() !== show) m.setVisible(show);
           });
-
           refreshCluster();
         }
-
-        function hideAllStationMarkers(){
-          markersById.forEach(m=>m.setVisible(false));
-          markersApp.forEach(m=>m.setVisible(false));
-          refreshCluster();
-        }
-
+        function hideAllStationMarkers(){ markersById.forEach(m=>m.setVisible(false)); markersApp.forEach(m=>m.setVisible(false)); refreshCluster(); }
         function refreshCluster(){
-          // Някои проекти не зареждат markerClusterer – пазим се:
           const hasMC = !!(window.markerClusterer && window.markerClusterer.MarkerClusterer);
           if (!hasMC) return;
-
-          const allMarkers = [
-            ...Array.from(markersById.values()),
-            ...Array.from(markersApp.values())
-          ];
+          const allMarkers = [...Array.from(markersById.values()), ...Array.from(markersApp.values())];
           if(!cluster){
             /* eslint-disable-next-line no-undef */
             cluster = new markerClusterer.MarkerClusterer({ map, markers: allMarkers });
@@ -303,22 +377,8 @@
         function isStrictEV(p){ return Array.isArray(p?.types) && p.types.includes(EV_TYPE); }
         function looksLikeEV(p){ if(isStrictEV(p)) return true; const hay=((p.name||'')+' '+(p.vicinity||p.formatted_address||'')).toLowerCase(); return KW.some(k=>hay.includes(k)); }
 
-        function nearby(req){
-          return new Promise(res=>{
-            places.nearbySearch(req,(results,status,pagination)=>{
-              console.debug('[nearbySearch]', status, results?.length||0, req);
-              res({results:results||[], status, pagination});
-            });
-          });
-        }
-        function textSearch(req){
-          return new Promise(res=>{
-            places.textSearch(req,(results,status,pagination)=>{
-              console.debug('[textSearch]', status, results?.length||0, req);
-              res({results:results||[], status, pagination});
-            });
-          });
-        }
+        function nearby(req){ return new Promise(res=>{ places.nearbySearch(req,(results,status,pagination)=>{ res({results:results||[], status, pagination}); }); }); }
+        function textSearch(req){ return new Promise(res=>{ places.textSearch(req,(results,status,pagination)=>{ res({results:results||[], status, pagination}); }); }); }
 
         /* =========================
            Main search (Google слой)
@@ -329,12 +389,10 @@
             hideAllStationMarkers();
             return;
           }
-          // Ако сме на "App" — не търсим Google, но все пак обновяваме видимостта
           if (sources[sourceIndex]==='App'){
             applyVisibilityByFilter();
             return;
           }
-
           if (!movedMeaningfully() && !fetching) { applyVisibilityByFilter(); return; }
           fetchViewportStrictThenFallback(map.getBounds());
         }
@@ -345,27 +403,19 @@
           const runId=++inflightId;
 
           const center=bounds.getCenter(), radius=viewportRadius(bounds);
-
-          // Строго по тип
           const strict = await nearby({location:center, radius, type:EV_TYPE});
           let list = strict.results.filter(p=>p?.geometry?.location && inBounds(bounds,p.geometry.location) && isStrictEV(p));
 
-          // Fallback: keyword
           if (runId===inflightId && list.length===0){
             setBusy(true,'Търся зарядни… (разширено)');
             const kw = await nearby({location:center, radius, keyword:'EV charging зарядна заряд електромобил'});
             list = kw.results.filter(p=>p?.geometry?.location && inBounds(bounds,p.geometry.location) && looksLikeEV(p));
-
-            // Последен fallback: textSearch
             if (list.length===0){
               const ts = await textSearch({location:center, radius, query:'EV charging station'});
               list = ts.results.filter(p=>p?.geometry?.location && inBounds(bounds,p.geometry.location) && looksLikeEV(p));
               if (list.length===0){
-                const status = ts.status || kw.status || strict.status;
-                        const msg = 'Няма зарядни в този изглед.';
-        setBusy(false, msg);
+                setBusy(false, 'Няма зарядни в този изглед.');
                 rememberViewport();
-                // Дори да няма Google — покажи App ако има
                 applyVisibilityByFilter();
                 return;
               }
@@ -374,21 +424,16 @@
 
           if (runId!==inflightId){ setBusy(false); return; }
 
-          for(const p of list){ const m=getOrCreateMarker(p); m.setMap(map); /* видимост ще се реши от applyVisibilityByFilter */ }
+          for(const p of list){ const m=getOrCreateMarker(p); m.setMap(map); }
           setBusy(false, list.length?`Намерени (Google): ${list.length}`:'Няма Google станции в този изглед.');
           rememberViewport();
-
-          // Обнови видимост по текущ филтър
           applyVisibilityByFilter();
         }
 
         /* =========================
            Precise location + визуализация
         ========================= */
-        function rememberGoodFix(pos){
-          lastGoodFix = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || null, ts: Date.now() };
-          try { localStorage.setItem('pluggo:lastGoodFix', JSON.stringify(lastGoodFix)); } catch {}
-        }
+        function rememberGoodFix(pos){ lastGoodFix = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || null, ts: Date.now() }; try { localStorage.setItem('pluggo:lastGoodFix', JSON.stringify(lastGoodFix)); } catch {} }
         function getUserPositionPrecise({overallBudgetMs=15000, bestWantedAcc=120} = {}) {
           return new Promise(resolve => {
             if (!navigator.geolocation) return resolve(null);
@@ -426,9 +471,7 @@
               icon: { url: "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(iconSvg), scaledSize: new google.maps.Size(38,38), anchor: new google.maps.Point(19,38) },
               zIndex: 9999, optimized:false
             });
-          } else {
-            animateMarkerTo(userMarker, myPos, 800);
-          }
+          } else { animateMarkerTo(userMarker, myPos, 800); }
           if (userAccCircle) userAccCircle.setMap(null);
           if (typeof accMeters === 'number' && isFinite(accMeters) && accMeters > 0) {
             userAccCircle = new google.maps.Circle({ strokeColor:"#1f8ed4", strokeOpacity:0.25, strokeWeight:1, fillColor:"#1f8ed4", fillOpacity:0.10, map, center: myPos, radius: Math.min(accMeters, 3000) });
@@ -459,7 +502,7 @@
         /* =========================
            Buttons
         ========================= */
-        function locateMe() {
+        function locateMe() { /* без промяна */
           if (!navigator.geolocation) { setBusy(false, 'Геолокацията не е налична.'); return; }
           setBusy(true, 'Откривам твоето местоположение…');
           getUserPositionPrecise().then(async pos=>{
@@ -482,11 +525,10 @@
             setBusy(false, "Твоето местоположение е намерено.");
           });
         }
-        function findNearestStation(){
-          setBusy(true, 'Търся най-близката станция…');
 
+        function findNearestStation(){ /* без промяна логика */
+          setBusy(true, 'Търся най-близката станция…');
           (async () => {
-            // 1) Определи origin с приоритет: manual → GPS точен → последен добър → център на картата
             let origin = null;
             if (userMarker && userOriginSource === 'manual') {
               origin = userMarker.getPosition();
@@ -506,10 +548,8 @@
               }
             }
 
-            // Включи видимите маркери според текущия филтър
             applyVisibilityByFilter();
 
-            // 2) Пробвай първо с наличните маркери (Google/App) на картата
             const originLL = origin instanceof google.maps.LatLng ? origin : new google.maps.LatLng(origin);
             let best = null, bestD = Infinity;
 
@@ -521,33 +561,19 @@
             markersById.forEach(consider);
             markersApp.forEach(consider);
 
-                    if (best) {
-          map.panTo(best.getPosition());
-          map.setZoom(16);
+            if (best) {
+              map.panTo(best.getPosition());
+              map.setZoom(16);
+              try { google.maps.event.trigger(best, 'click'); } catch { if (best.infoWindow) best.infoWindow.open({ map, anchor: best }); }
+              setBusy(false, 'Най-близка станция намерена.');
+              return;
+            }
 
-          // Ако е App маркер — отвори InfoWindow ръчно (защото trigger понякога не сработва)
-          try {
-            google.maps.event.trigger(best, 'click');
-          } catch {
-            if (best.infoWindow) best.infoWindow.open({ map, anchor: best });
-          }
-
-                  const appCount = Array.from(markersApp.values()).filter(m => m.getVisible()).length;
-        const total = list.length + appCount;
-        if (total > 0)
-          setBusy(false, `Намерени: ${total} станции (${list.length} от Google, ${appCount} от PlugGO)`);
-        else
-          setBusy(false, 'Няма станции в този изглед.');
-          return;
-        }
-
-            // 3) Ако сме във филтър "App" и нямаме App маркери — няма смисъл да търсим Google
             if (sources[sourceIndex]==='App'){
               setBusy(false, 'Няма App станции наблизо.');
               return;
             }
 
-            // 4) Надеждно търсене (Google)
             const searchRadius = Math.max(5000, viewportRadius(map.getBounds()));
             const strict = await new Promise(resolve=>{
               places.nearbySearch(
@@ -591,58 +617,73 @@
         }
 
         /* =========================
-           Превключвател (Всички / Google / App)
+           Превключвател
         ========================= */
-        function updateSourceLabel(){
-          document.getElementById('sourceLabel').textContent = sources[sourceIndex];
-        }
+        function updateSourceLabel(){ document.getElementById('sourceLabel').textContent = sources[sourceIndex]; }
         function switchPrev(){ sourceIndex = (sourceIndex + sources.length - 1) % sources.length; updateSourceLabel(); applyVisibilityByFilter(); }
         function switchNext(){ sourceIndex = (sourceIndex + 1) % sources.length; updateSourceLabel(); applyVisibilityByFilter(); }
 
         /* =========================
            Init
         ========================= */
-        function initMap(){
-          if (location.protocol!=='https:' && location.hostname!=='localhost'){
-            document.getElementById('httpsHint').style.display='block';
+        function initMap() {
+          // тема „като началната“
+          try { document.body.classList.add('pg-surface'); } catch(e){}
+
+          // показвай HTTPS hint само ако е в DOM (за да не гръмне)
+          if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+            var hint = document.getElementById('httpsHint');
+            if (hint) hint.style.display = 'block';
           }
+
           map = new google.maps.Map(document.getElementById('map'), {
-            center:{lat:42.7339,lng:25.4858}, zoom:7,
-            mapTypeControl:false, streetViewControl:false
+            center: { lat: 42.7339, lng: 25.4858 },
+            zoom: 7,
+            mapTypeControl: false,
+            streetViewControl: false,
+            // НОВО: за да може вътре в картата/инфо прозореца да скролваш без zoom
+            gestureHandling: 'cooperative'
           });
-          places = new google.maps.places.PlacesService(map);
+
+          places  = new google.maps.places.PlacesService(map);
           geocoder = new google.maps.Geocoder();
 
-          autocomplete = new google.maps.places.Autocomplete(document.getElementById('search-input'));
-          autocomplete.addListener('place_changed',()=>{const p=autocomplete.getPlace(); if(p?.geometry){map.panTo(p.geometry.location); map.setZoom(14);}});
+          // autocomplete – само ако полето съществува
+          var searchEl = document.getElementById('search-input');
+          if (searchEl) {
+            autocomplete = new google.maps.places.Autocomplete(searchEl);
+            autocomplete.addListener('place_changed', () => {
+              const p = autocomplete.getPlace();
+              if (p && p.geometry) { map.panTo(p.geometry.location); map.setZoom(14); }
+            });
+          }
 
           // Бутони
-          document.getElementById('btn-my-location').addEventListener('click', locateMe);
-          document.getElementById('btn-nearest').addEventListener('click', findNearestStation);
-          document.getElementById('btn-manual').addEventListener('click', toggleManualMode);
-          document.getElementById('btn-reset').addEventListener('click', ()=>{
+          document.getElementById('btn-my-location') .addEventListener('click', locateMe);
+          document.getElementById('btn-nearest')     .addEventListener('click', findNearestStation);
+          document.getElementById('btn-manual')      .addEventListener('click', toggleManualMode);
+          document.getElementById('btn-reset')       .addEventListener('click', () => {
             manualMode = false;
             document.getElementById('map').classList.remove('crosshair');
-            map.setCenter({lat:42.7339,lng:25.4858}); map.setZoom(7);
+            map.setCenter({ lat: 42.7339, lng: 25.4858 }); map.setZoom(7);
             showZoomHint(); hideAllStationMarkers();
           });
 
-          // Превключвател стрелки + клавиатура ← →
           document.getElementById('btnPrev').addEventListener('click', switchPrev);
           document.getElementById('btnNext').addEventListener('click', switchNext);
-          document.addEventListener('keydown', (e)=>{
-            if (e.key==='ArrowLeft') switchPrev();
-            else if (e.key==='ArrowRight') switchNext();
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') switchPrev();
+            else if (e.key === 'ArrowRight') switchNext();
           });
           updateSourceLabel();
 
           // Клик по картата в ръчен режим
-          map.addListener('click', async (e)=>{
+          map.addListener('click', async (e) => {
             if (!manualMode) return;
             const lat = e.latLng.lat(), lng = e.latLng.lng();
             userOriginSource = 'manual';
             await showUserOnMap(lat, lng, null, '(ръчно)');
-            map.panTo({lat, lng}); map.setZoom(15);
+            map.panTo({ lat, lng }); map.setZoom(15);
             manualMode = false;
             document.getElementById('map').classList.remove('crosshair');
           });

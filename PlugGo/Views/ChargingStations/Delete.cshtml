@@ -1,69 +1,19 @@
-﻿@model ChargingStation
-
+﻿@model PlugGo.Models.ChargingStation
 @{
-    ViewData["Title"] = "Delete";
+    ViewData["Title"] = "Заяви изтриване";
 }
+<h1>Заяви изтриване</h1>
+<p>Ще бъде изпратена заявка към администратор за изтриване на станцията <strong>@Model.Name</strong>. Действието няма да се изпълни веднага.</p>
 
-<h1>Delete</h1>
+<dl class="row">
+    <dt class="col-sm-2">Адрес</dt>
+    <dd class="col-sm-10">@Model.Address</dd>
+    <dt class="col-sm-2">Координати</dt>
+    <dd class="col-sm-10">@Model.Lat, @Model.Lng</dd>
+</dl>
 
-<h3>Are you sure you want to delete this?</h3>
-<div>
-    <h4>ChargingStation</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Name)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Name)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Address)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Address)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Lat)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Lat)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Lng)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Lng)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.OpeningHours)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.OpeningHours)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.ConnectorTypesCsv)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.ConnectorTypesCsv)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Source)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Source)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.CreatedAt)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.CreatedAt)
-        </dd>
-    </dl>
-    
-    <form asp-action="Delete">
-        <input type="hidden" asp-for="Id" />
-        <input type="submit" value="Delete" class="btn btn-danger" /> |
-        <a asp-action="Index">Back to List</a>
-    </form>
-</div>
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="Id" />
+    <button type="submit" class="btn btn-danger">Изпрати заявка</button>
+    <a class="btn btn-secondary" asp-action="Index">Назад</a>
+</form>

@@ -71,3 +71,33 @@
         transform: translateY(0);
     }
 }
+
+.filter-chipbar {
+    display: flex;
+    gap: .5rem;
+    justify-content: center;
+    align-items: center;
+    margin-top: .75rem;
+}
+
+    .filter-chipbar .chip {
+        border: none;
+        border-radius: 999px;
+        padding: .45rem .9rem;
+        font-weight: 600;
+        background: rgba(0,0,0,.25);
+        color: #bdfcff;
+        backdrop-filter: blur(6px);
+        cursor: pointer;
+        transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+
+        .filter-chipbar .chip:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 12px rgba(0,255,200,.3);
+        }
+
+        .filter-chipbar .chip.active {
+            background: linear-gradient(135deg,#00ffd5,#00c0ff);
+            color: #012b2f;
+        }

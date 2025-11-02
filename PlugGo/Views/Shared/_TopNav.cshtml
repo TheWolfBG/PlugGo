@@ -1,0 +1,50 @@
+﻿@* Views/Shared/_TopNav.cshtml *@
+@{
+    var isAuth = User?.Identity?.IsAuthenticated ?? false;
+    var userName = isAuth ? (User.Identity.Name ?? "Профил") : null;
+}
+
+<header class="pg-nav-wrap">
+    <nav class="pg-nav">
+        <div class="pg-nav__inner container">
+            <div class="pg-nav__left">
+                <a class="pg-brand" asp-controller="Home" asp-action="Index">
+                    <span class="pg-brand__dot"></span>
+                    <span class="pg-brand__text">PlugGo</span>
+                </a>
+
+                <ul class="pg-links">
+                    <li><a class="pg-link" asp-controller="Home" asp-action="Index" data-path="/">Начало</a></li>
+                    <li><a class="pg-link" asp-controller="Map" asp-action="Index" data-path="/Map">Карта</a></li>
+                    <li><a class="pg-link" asp-controller="Data" asp-action="Index" data-path="/Data">Данни</a></li>
+                    <li class="pg-sep"></li>
+                    <li><a class="pg-pill" asp-controller="Map" asp-action="Index">Намери станция</a></li>
+                    <li><a class="pg-pill pg-pill--accent" asp-controller="Reservations" asp-action="Index">Резервирай</a></li>
+                </ul>
+            </div>
+
+            <div class="pg-nav__right">
+                @if (isAuth)
+                {
+                    <div class="pg-user">
+                        <span class="pg-user__name">@userName</span>
+                        <div class="dropdown">
+                            <button class="pg-user__btn" data-toggle="dropdown" type="button" aria-expanded="false">▾</button>
+                            <div class="dropdown-menu dropdown-menu-right pg-dd">
+                                <a class="dropdown-item" asp-controller="Admin" asp-action="Index">Админ меню</a>
+                                <div class="dropdown-divider"></div>
+                                <form asp-area="" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home")" method="post">
+                                    <button type="submit" class="dropdown-item text-danger">Изход</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <a class="pg-link" asp-area="Identity" asp-page="/Account/Login">Вход</a>
+                }
+            </div>
+        </div>
+    </nav>
+</header>

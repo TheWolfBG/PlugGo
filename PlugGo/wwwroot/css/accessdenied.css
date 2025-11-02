@@ -1,45 +1,72 @@
-﻿/* --- AccessDenied Page Styles --- */
-
-/* Тъмен фон и плавен неонов градиент */
-body.bg-light {
+﻿
+html.ad-scope {
+    background: none !important;
+}
+body.pg-surface.ad-page {
+    background: none !important;
+}
+body.ad-page { 
     background: radial-gradient(1200px 600px at 20% 10%, rgba(0,255,200,.07), transparent), radial-gradient(1000px 500px at 80% 90%, rgba(0,140,255,.06), transparent), #0b1420 !important;
 }
 
-/* Централна зона с фонови неонови ефекти */
+.container-fluid, main, .ad-wrap {
+    background: none !important;
+}
+
+/* Централна зона */
 .ad-wrap {
     position: relative;
     min-height: calc(100vh - 140px);
     display: grid;
     place-items: center;
     overflow: hidden;
-    background: radial-gradient(1200px 600px at 20% 10%, rgba(0,255,200,.08), transparent), radial-gradient(1000px 500px at 80% 90%, rgba(0,140,255,.07), transparent);
+    padding: 24px 16px;
 }
 
-/* Анимирани диагонални линии */
-.ad-grid:before,
-.ad-grid:after {
-    content: "";
+.ad-grid {
     position: absolute;
-    inset: -200%;
-    background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 60px);
-    transform: rotate(12deg);
-    animation: scan 18s linear infinite;
+    inset: 0;
     pointer-events: none;
+    --grid-opacity: .16;
+    --grid-tilt: 120deg;
+    --grid-gap: 60px;
 }
 
-.ad-grid:after {
-    animation-duration: 26s;
-    transform: rotate(-8deg);
-    opacity: .6;
-}
+    .ad-grid::before {
+        content: "";
+        position: absolute;
+        inset: -30%;
+        background: repeating-linear-gradient( var(--grid-tilt), rgba(255,255,255,.08) 0 1px, transparent 1px var(--grid-gap) );
+        animation: ad-scan 18s linear infinite;
+        mix-blend-mode: overlay;
+        opacity: var(--grid-opacity);
+        transform: translateZ(0);
+    }
 
-@keyframes scan {
+    .ad-grid::after {
+        content: "";
+        position: absolute;
+        inset: -40%;
+        background: repeating-linear-gradient( calc(var(--grid-tilt) - 18deg), rgba(255,255,255,.05) 0 1px, transparent 1px calc(var(--grid-gap) + 10px) );
+        animation: ad-scan-2 26s linear infinite;
+        mix-blend-mode: overlay;
+        opacity: calc(var(--grid-opacity) * .6);
+        transform: translateZ(0);
+    }
+
+@keyframes ad-scan {
     to {
-        transform: translateX(-30%) rotate(12deg);
+        transform: translateX(-20%);
     }
 }
 
-/* Централната карта (неон/стъклен ефект) */
+@keyframes ad-scan-2 {
+    to {
+        transform: translateX( 16%);
+    }
+}
+
+/* Карта */
 .ad-card {
     position: relative;
     width: min(960px, 92vw);
@@ -52,7 +79,7 @@ body.bg-light {
     color: #e9eff6;
 }
 
-/* Малък бейдж „403 • Достъп отказан“ */
+/* Бейдж */
 .ad-pill {
     display: inline-flex;
     align-items: center;
@@ -66,7 +93,7 @@ body.bg-light {
     color: #89f2de;
 }
 
-/* Заглавие с неонов градиент */
+/* Заглавие */
 .ad-title {
     font-weight: 800;
     line-height: 1.1;
@@ -86,7 +113,7 @@ body.bg-light {
     font-size: 1.05rem;
 }
 
-/* Контейнер за бутоните */
+/* Действия */
 .ad-actions {
     display: flex;
     flex-wrap: wrap;
@@ -94,11 +121,10 @@ body.bg-light {
     margin-top: 1.25rem;
 }
 
-/* Неонов бутон */
+/* Бутони */
 .btn-neo {
     --bg1: #0de3b0;
     --bg2: #00c0ff;
-    position: relative;
     border: 0;
     color: #062026;
     font-weight: 700;
@@ -115,7 +141,6 @@ body.bg-light {
         box-shadow: 0 12px 30px rgba(0, 208, 255, .45);
     }
 
-/* Ghost бутон */
 .btn-ghost {
     color: #bcd1e5;
     border: 1px solid rgba(255,255,255,.15);
@@ -131,7 +156,7 @@ body.bg-light {
         background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03));
     }
 
-/* Неонов панел с иконка */
+/* Иконка панел */
 .ad-hero {
     width: clamp(90px, 13vw, 128px);
     height: clamp(90px, 13vw, 128px);
@@ -155,7 +180,6 @@ body.bg-light {
     }
 }
 
-/* Хинт долу */
 .ad-footer-tip {
     margin-top: 1.25rem;
     font-size: .95rem;

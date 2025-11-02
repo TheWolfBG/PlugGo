@@ -13,6 +13,33 @@
 <div class="container py-3">
     <h3 class="mb-3">Заявка за нова зарядна станция</h3>
 
+    <div class="mb-3">
+        @if (Model.Action == PlugGo.Models.StationRequestAction.Create)
+        {
+            <span class="badge bg-success me-2">Create</span>
+        }
+        else if (Model.Action == PlugGo.Models.StationRequestAction.Update)
+        {
+
+            <span class="badge bg-warning text-dark me-2">Update</span>
+        }
+        else if (Model.Action == PlugGo.Models.StationRequestAction.Delete)
+        {
+
+            <span class="badge bg-danger me-2">Delete</span>
+        }
+        else
+        {
+
+            <span class="badge bg-secondary me-2">N/A</span>
+        }
+
+        @if (Model.ChargingStationId != null)
+        {
+            <span class="badge bg-info">StationId: @Model.ChargingStationId</span>
+        }
+    </div>
+
     <dl class="row">
         <dt class="col-sm-3">Име</dt>
         <dd class="col-sm-9">@Model.Name</dd>
@@ -34,7 +61,6 @@
             }
             else
             {
-
                 <span class="text-muted">Няма данни</span>
             }
         </dd>
@@ -76,7 +102,6 @@
             }
             else
             {
-
                 <span class="text-muted">Няма данни</span>
             }
         </dd>
@@ -98,7 +123,6 @@
             }
             else
             {
-
                 <span class="text-muted">Няма качени снимки.</span>
             }
         </dd>

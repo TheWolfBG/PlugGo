@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 using PlugGo.Models;
@@ -8,6 +9,7 @@ using System.Threading.Tasks;
 
 namespace PlugGo.Controllers.Api
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class StationsController : ControllerBase
@@ -15,7 +17,6 @@ namespace PlugGo.Controllers.Api
         private readonly ApplicationDbContext _db;
         public StationsController(ApplicationDbContext db) => _db = db;
 
-        // GET /api/stations?north=..&south=..&east=..&west=..&source=google|app|both
         [HttpGet]
         public async Task<IActionResult> GetInBounds(
             [FromQuery] double north,
@@ -24,7 +25,6 @@ namespace PlugGo.Controllers.Api
             [FromQuery] double west,
             [FromQuery] string? source = "both")
         {
-            // нормализираме входа
             var src = (source ?? "both").ToLowerInvariant();
             var q = _db.ChargingStations.AsNoTracking().Where(s =>
                 s.Lat <= north && s.Lat >= south &&
@@ -54,7 +54,6 @@ namespace PlugGo.Controllers.Api
             return Ok(list);
         }
 
-        // GET /api/stations/photo/123
         [HttpGet("photo/{id:int}")]
         public async Task<IActionResult> Photo(int id)
         {
@@ -66,7 +65,6 @@ namespace PlugGo.Controllers.Api
 
             if (s == null || s.PhotoImageData == null || s.PhotoImageData.Length == 0)
             {
-                // 1x1 PNG placeholder (сиво)
                 var png1x1 = Convert.FromBase64String(
                     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=");
                 return File(png1x1, "image/png");

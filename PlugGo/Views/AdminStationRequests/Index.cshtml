@@ -9,6 +9,21 @@
     <div class="admin-header">
         <h2><i class="bi bi-lightning-charge"></i> Заявки за нови зарядни станции</h2>
         <p class="text-muted">Прегледай чакащите заявки и одобри или откажи при нужда.</p>
+
+        <div class="filter-chipbar" id="reqFilter">
+            <button type="button" class="chip active" data-action="all" aria-pressed="true">
+                <i class="bi bi-list-ul"></i> Всички
+            </button>
+            <button type="button" class="chip" data-action="create">
+                <i class="bi bi-plus-circle"></i> Създаване
+            </button>
+            <button type="button" class="chip" data-action="update">
+                <i class="bi bi-pencil-square"></i> Редакция
+            </button>
+            <button type="button" class="chip" data-action="delete">
+                <i class="bi bi-trash"></i> Изтриване
+            </button>
+        </div>
     </div>
 
     @if (!Model.Any())
@@ -22,10 +37,11 @@
     else
     {
         <div class="table-responsive mt-4">
-            <table class="table table-hover table-dark align-middle rounded-4 overflow-hidden shadow-lg">
+            <table class="table table-hover table-dark align-middle rounded-4 overflow-hidden shadow-lg" id="reqTable">
                 <thead class="table-gradient">
                     <tr>
-                        <th>#</th>
+                        <th>#</th>>
+                        <th>Тип</th>
                         <th>Име</th>
                         <th>Адрес</th>
                         <th>Дата</th>
@@ -35,8 +51,38 @@
                 <tbody>
                     @foreach (var item in Model)
                     {
-                        <tr>
+                        var actionKey = item.Action == PlugGo.Models.StationRequestAction.Create ? "create"
+                        : item.Action == PlugGo.Models.StationRequestAction.Update ? "update"
+                        : item.Action == PlugGo.Models.StationRequestAction.Delete ? "delete"
+                        : "create";
+
+                        <tr data-action="@actionKey">
                             <td>@item.Id</td>
+                            <td>
+                                @if (item.Action == PlugGo.Models.StationRequestAction.Create)
+                                {
+                                    <span class="badge bg-success">Create</span>
+                                    ;
+                                }
+                                else if (item.Action == PlugGo.Models.StationRequestAction.Update)
+                                {
+
+                                    <span class="badge bg-warning text-dark">Update</span>
+                                    ;
+                                }
+                                else if (item.Action == PlugGo.Models.StationRequestAction.Delete)
+                                {
+
+                                    <span class="badge bg-danger">Delete</span>
+                                    ;
+                                }
+                                else
+                                {
+
+                                    <span class="badge bg-secondary">N/A</span>
+                                    ;
+                                }
+                            </td>
                             <td>@item.Name</td>
                             <td>@item.Address</td>
                             <td>@item.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
@@ -55,4 +101,31 @@
 
 @section Styles {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const bar = document.getElementById('reqFilter');
+            if (!bar) return;
+            const buttons = Array.from(bar.querySelectorAll('.chip'));
+            const rows = Array.from(document.querySelectorAll('#reqTable tbody tr'));
+
+            const apply = (filter) => {
+                rows.forEach(r => {
+                    const a = r.getAttribute('data-action');
+                    if (filter === 'all' || a === filter) r.classList.remove('d-none');
+                    else r.classList.add('d-none');
+                });
+            };
+
+            buttons.forEach(b => {
+                b.addEventListener('click', () => {
+                    buttons.forEach(x => x.classList.remove('active'));
+                    b.classList.add('active');
+                    apply(b.getAttribute('data-action'));
+                });
+            });
+        })();
+    </script>
 }
