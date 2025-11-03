@@ -457,12 +457,18 @@ namespace PlugGo.Data.Migrations
                     b.Property<string>("ReviewedById")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("SeenByUser")
+                        .HasColumnType("bit");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UserSeenAt")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 

@@ -1,19 +1,10 @@
-﻿
-html.ad-scope {
-    background: none !important;
-}
-body.pg-surface.ad-page {
-    background: none !important;
-}
-body.ad-page { 
-    background: radial-gradient(1200px 600px at 20% 10%, rgba(0,255,200,.07), transparent), radial-gradient(1000px 500px at 80% 90%, rgba(0,140,255,.06), transparent), #0b1420 !important;
+﻿/* Всичко е скопирано под .ad-page, за да НЕ чупим други страници */
+.ad-page {
+    background: radial-gradient(1200px 600px at 20% 10%, rgba(0,255,200,.07), transparent), radial-gradient(1000px 500px at 80% 90%, rgba(0,140,255,.06), transparent), #0b1420;
+    min-height: 100vh;
 }
 
-.container-fluid, main, .ad-wrap {
-    background: none !important;
-}
-
-/* Централна зона */
+/* централна зона */
 .ad-wrap {
     position: relative;
     min-height: calc(100vh - 140px);
@@ -21,11 +12,25 @@ body.ad-page {
     place-items: center;
     overflow: hidden;
     padding: 24px 16px;
+    isolation: isolate; /* за да не влияе на навигацията */
 }
 
+/* интерактивен canvas фон */
+#ad-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+    opacity: .9;
+}
+
+/* сканиращи линии – отделен слой */
 .ad-grid {
     position: absolute;
     inset: 0;
+    z-index: 0;
     pointer-events: none;
     --grid-opacity: .16;
     --grid-tilt: 120deg;
@@ -36,22 +41,20 @@ body.ad-page {
         content: "";
         position: absolute;
         inset: -30%;
-        background: repeating-linear-gradient( var(--grid-tilt), rgba(255,255,255,.08) 0 1px, transparent 1px var(--grid-gap) );
+        background: repeating-linear-gradient(var(--grid-tilt), rgba(255,255,255,.08) 0 1px, transparent 1px var(--grid-gap));
         animation: ad-scan 18s linear infinite;
         mix-blend-mode: overlay;
         opacity: var(--grid-opacity);
-        transform: translateZ(0);
     }
 
     .ad-grid::after {
         content: "";
         position: absolute;
         inset: -40%;
-        background: repeating-linear-gradient( calc(var(--grid-tilt) - 18deg), rgba(255,255,255,.05) 0 1px, transparent 1px calc(var(--grid-gap) + 10px) );
+        background: repeating-linear-gradient(calc(var(--grid-tilt) - 18deg), rgba(255,255,255,.05) 0 1px, transparent 1px calc(var(--grid-gap) + 10px));
         animation: ad-scan-2 26s linear infinite;
         mix-blend-mode: overlay;
-        opacity: calc(var(--grid-opacity) * .6);
-        transform: translateZ(0);
+        opacity: calc(var(--grid-opacity)*.6);
     }
 
 @keyframes ad-scan {
@@ -66,7 +69,7 @@ body.ad-page {
     }
 }
 
-/* Карта */
+/* карта */
 .ad-card {
     position: relative;
     width: min(960px, 92vw);
@@ -77,9 +80,10 @@ body.ad-page {
     border: 1px solid rgba(255,255,255,.08);
     box-shadow: 0 16px 48px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.04);
     color: #e9eff6;
+    z-index: 1;
 }
 
-/* Бейдж */
+/* бейдж */
 .ad-pill {
     display: inline-flex;
     align-items: center;
@@ -88,12 +92,12 @@ body.ad-page {
     letter-spacing: .04em;
     padding: .35rem .7rem;
     border-radius: 999px;
-    background: rgba(0, 255, 200, .08);
-    border: 1px solid rgba(0, 255, 200, .25);
+    background: rgba(0,255,200,.08);
+    border: 1px solid rgba(0,255,200,.25);
     color: #89f2de;
 }
 
-/* Заглавие */
+/* заглавие */
 .ad-title {
     font-weight: 800;
     line-height: 1.1;
@@ -106,14 +110,14 @@ body.ad-page {
     text-shadow: 0 0 28px rgba(0,255,220,.12);
 }
 
-/* Подзаглавие */
+/* подзаглавие */
 .ad-sub {
     max-width: 62ch;
     color: #9fb3c8;
     font-size: 1.05rem;
 }
 
-/* Действия */
+/* действия */
 .ad-actions {
     display: flex;
     flex-wrap: wrap;
@@ -121,42 +125,44 @@ body.ad-page {
     margin-top: 1.25rem;
 }
 
-/* Бутони */
-.btn-neo {
-    --bg1: #0de3b0;
-    --bg2: #00c0ff;
-    border: 0;
-    color: #062026;
-    font-weight: 700;
+/* локални бутони (не са глобалните .btn, за да не чупим друго) */
+.ad-btn {
     padding: .7rem 1.05rem;
     border-radius: 14px;
-    background: linear-gradient(135deg, var(--bg1), var(--bg2));
-    box-shadow: 0 6px 20px rgba(0, 208, 255, .35);
-    transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    transition: transform .12s ease, box-shadow .12s ease, filter .12s ease, border-color .12s ease, background .12s ease;
 }
 
-    .btn-neo:hover {
+.ad-btn-primary {
+    color: #062026;
+    border: 0;
+    background: linear-gradient(135deg, #0de3b0, #00c0ff);
+    box-shadow: 0 6px 20px rgba(0,208,255,.35);
+}
+
+    .ad-btn-primary:hover {
         transform: translateY(-2px);
         filter: brightness(1.06);
-        box-shadow: 0 12px 30px rgba(0, 208, 255, .45);
+        box-shadow: 0 12px 30px rgba(0,208,255,.45);
     }
 
-.btn-ghost {
+.ad-btn-ghost {
     color: #bcd1e5;
     border: 1px solid rgba(255,255,255,.15);
     background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
-    padding: .7rem 1.05rem;
-    border-radius: 14px;
-    transition: transform .12s ease, background .12s ease, border-color .12s ease;
 }
 
-    .btn-ghost:hover {
+    .ad-btn-ghost:hover {
         transform: translateY(-2px);
         border-color: rgba(255,255,255,.25);
         background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03));
     }
 
-/* Иконка панел */
+/* иконка панел */
 .ad-hero {
     width: clamp(90px, 13vw, 128px);
     height: clamp(90px, 13vw, 128px);

@@ -25,19 +25,64 @@ namespace PlugGo.Controllers
         public async Task<IActionResult> Index()
         {
             var uid = _um.GetUserId(User)!;
+
             var list = await _db.StationRequests
                 .Where(x => x.UserId == uid)
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
 
+            // Не маркираме тук като видени – това ще стане с AJAX при зареждане на страницата.
             return View(list);
+        }
+
+        // === API: брой нови (финализирани и невидени) отговори ===
+        [HttpGet]
+        public async Task<IActionResult> CountNew()
+        {
+            var uid = _um.GetUserId(User)!;
+
+            var count = await _db.StationRequests
+                .Where(r => r.UserId == uid
+                            && r.Status != StationRequestStatus.Pending
+                            && !r.SeenByUser)
+                .CountAsync();
+
+            return Json(new { count });
+        }
+
+        // === API: маркирай всички финализирани като видени ===
+        // За да не ти усложнявам layout-а с анти-форджъри токени през JS,
+        // игнорираме проверката тук. (Това е ОК, понеже действието е безвредно.)
+        [HttpPost]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> MarkSeen()
+        {
+            var uid = _um.GetUserId(User)!;
+
+            var toMark = await _db.StationRequests
+                .Where(r => r.UserId == uid
+                            && r.Status != StationRequestStatus.Pending
+                            && !r.SeenByUser)
+                .ToListAsync();
+
+            if (toMark.Count > 0)
+            {
+                foreach (var r in toMark)
+                {
+                    r.SeenByUser = true;
+                    r.UserSeenAt = DateTime.UtcNow;
+                }
+                await _db.SaveChangesAsync();
+            }
+
+            return Ok(new { ok = true, marked = toMark.Count });
         }
 
         [HttpGet]
         public IActionResult Create() => View(new StationRequestCreateViewModel());
 
         [HttpPost, ValidateAntiForgeryToken]
-        [RequestFormLimits(MultipartBodyLengthLimit = 50_000_000)] // ~50MB общо
+        [RequestFormLimits(MultipartBodyLengthLimit = 50_000_000)]
         public async Task<IActionResult> Create(StationRequestCreateViewModel vm, List<IFormFile>? photos)
         {
             // махаме валидацията за Lat/Lng от модела
@@ -72,7 +117,7 @@ namespace PlugGo.Controllers
             try
             {
                 _db.StationRequests.Add(req);
-                await _db.SaveChangesAsync(); 
+                await _db.SaveChangesAsync();
 
                 if (photos is { Count: > 0 })
                 {

@@ -1,160 +1,441 @@
 ﻿@using System.Globalization
+@using Microsoft.AspNetCore.Html
 @using Microsoft.Extensions.Options
 @model PlugGo.Models.StationRequest
 @inject IOptions<PlugGo.GoogleMapsOptions> GoogleMaps
+
 @{
     ViewData["Title"] = "Преглед на заявка";
-    var lat = Model.Lat.ToString(CultureInfo.InvariantCulture);
-    var lng = Model.Lng.ToString(CultureInfo.InvariantCulture);
-    dynamic hours = null;
-    try { hours = Newtonsoft.Json.JsonConvert.DeserializeObject(Model.OpeningHours ?? "{}"); } catch { }
+
+    bool isCreate = Model.Action == PlugGo.Models.StationRequestAction.Create;
+    bool isUpdate = Model.Action == PlugGo.Models.StationRequestAction.Update;
+    bool isDelete = Model.Action == PlugGo.Models.StationRequestAction.Delete;
+
+    // координати от заявката
+    string latReqStr = Model.Lat.ToString(CultureInfo.InvariantCulture);
+    string lngReqStr = Model.Lng.ToString(CultureInfo.InvariantCulture);
+    bool hasReqCoords = double.TryParse(latReqStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var _)
+                     && double.TryParse(lngReqStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var _);
+
+    // текуща станция за сравнение
+    var orig = ViewBag.CurrentStation;
+
+    // работно време
+    dynamic reqHours = null; try { reqHours = Newtonsoft.Json.JsonConvert.DeserializeObject(Model.OpeningHours ?? "{}"); } catch { }
+    dynamic origHours = null; try { origHours = Newtonsoft.Json.JsonConvert.DeserializeObject((orig?.OpeningHours as string) ?? "{}"); } catch { }
+
+    // помощни
+    string Norm(string? s) => (s ?? "").Trim();
+    bool Changed(string? a, string? b) => !string.Equals(Norm(a), Norm(b), StringComparison.Ordinal);
+
+    bool CsvChanged(string? a, string? b)
+    {
+        var aa = (a ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                          .Select(x => x.ToLowerInvariant()).OrderBy(x => x);
+        var bb = (b ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                          .Select(x => x.ToLowerInvariant()).OrderBy(x => x);
+        return !aa.SequenceEqual(bb);
+    }
+    bool HoursChanged(dynamic h1, dynamic h2)
+    {
+        try { return Newtonsoft.Json.JsonConvert.SerializeObject(h1 ?? new { }) != Newtonsoft.Json.JsonConvert.SerializeObject(h2 ?? new { }); }
+        catch { return false; }
+    }
+
+    // промени (само при Update)
+    var changeChips = new List<string>();
+    if (isUpdate && orig != null)
+    {
+        if (Changed(orig?.Name as string, Model.Name)) changeChips.Add("Име");
+        if (Changed(orig?.Description as string, Model.Description)) changeChips.Add("Описание");
+        if (CsvChanged(orig?.ConnectorTypesCsv as string, Model.ConnectorTypesCsv)) changeChips.Add("Типове конектори");
+        if (HoursChanged(origHours, reqHours)) changeChips.Add("Работно време");
+        try
+        {
+            var oLat = (orig?.Lat as double?)?.ToString(CultureInfo.InvariantCulture) ?? (orig?.Latitude as double?)?.ToString(CultureInfo.InvariantCulture) ?? (orig?.Lat?.ToString(CultureInfo.InvariantCulture));
+            var oLng = (orig?.Lng as double?)?.ToString(CultureInfo.InvariantCulture) ?? (orig?.Longitude as double?)?.ToString(CultureInfo.InvariantCulture) ?? (orig?.Lng?.ToString(CultureInfo.InvariantCulture));
+            if ((oLat ?? "") != latReqStr || (oLng ?? "") != lngReqStr || Changed(orig?.Address as string, Model.Address))
+                changeChips.Add("Адрес/координати");
+        }
+        catch { }
+        if ((Model.Photos?.Count ?? 0) > 0) changeChips.Add("Снимка");
+    }
+
+    // версия за кеш-бъст на текущата снимка
+    long verTicks = 0;
+    try { verTicks = ((DateTime?)(orig?.ApprovedAt ?? null))?.Ticks ?? (orig?.CreatedAt?.Ticks ?? 0); } catch { }
+
+    // URL за снимките (по 1 на колона) + fallback
+    string? currentPhotoUrl = null;
+    if (Model.ChargingStationId != null)
+        currentPhotoUrl = Url.Action("Photo", "ChargingStations", new { id = Model.ChargingStationId.Value, v = verTicks });
+
+    string? requestedPhotoUrl = null;
+    if (Model.Photos?.Any() == true)
+        requestedPhotoUrl = Url.Action("Photo", "AdminStationRequests", new { photoId = Model.Photos.OrderBy(p => p.Id).First().Id });
+    // Fallback: ако НЯМА нова снимка в заявката, показваме текущата и вдясно
+    if (string.IsNullOrWhiteSpace(requestedPhotoUrl))
+        requestedPhotoUrl = currentPhotoUrl;
+
+    // координати за мини-карти
+    string? latOrigStr = null, lngOrigStr = null;
+    try
+    {
+        latOrigStr = (orig?.Lat as double?)?.ToString(CultureInfo.InvariantCulture)
+                  ?? (orig?.Latitude as double?)?.ToString(CultureInfo.InvariantCulture)
+                  ?? (orig?.Lat?.ToString(CultureInfo.InvariantCulture));
+        lngOrigStr = (orig?.Lng as double?)?.ToString(CultureInfo.InvariantCulture)
+                  ?? (orig?.Longitude as double?)?.ToString(CultureInfo.InvariantCulture)
+                  ?? (orig?.Lng?.ToString(CultureInfo.InvariantCulture));
+    }
+    catch { }
+    bool hasOrigCoords = double.TryParse(latOrigStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var _)
+                      && double.TryParse(lngOrigStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var _);
 }
 
-<div class="container py-3">
-    <h3 class="mb-3">Заявка за нова зарядна станция</h3>
+<link rel="stylesheet" href="~/css/charging-stations.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/admin-request.css" asp-append-version="true" />
 
-    <div class="mb-3">
-        @if (Model.Action == PlugGo.Models.StationRequestAction.Create)
-        {
-            <span class="badge bg-success me-2">Create</span>
+<style>
+    .photo-box {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: rgba(255,255,255,.04);
+        height: 280px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden
+    }
+
+        .photo-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: block
         }
-        else if (Model.Action == PlugGo.Models.StationRequestAction.Update)
-        {
 
-            <span class="badge bg-warning text-dark me-2">Update</span>
+    .mini-map {
+        height: 220px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden
+    }
+
+    .legend-dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: .35rem
+    }
+
+    .legend-current {
+        background: #00e0ff;
+        border: 2px solid #0bbbd6
+    }
+
+    .legend-requested {
+        background: #19d27c;
+        border: 2px solid #0b2d23
+    }
+
+    .action-bar {
+        position: sticky;
+        bottom: 12px;
+        z-index: 15;
+        border-radius: 16px;
+        background: rgba(16,26,46,.92);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        padding: .75rem
+    }
+
+    .btn-pill {
+        border-radius: 999px;
+        padding: .6rem 1rem;
+        font-weight: 800;
+        letter-spacing: .3px
+    }
+
+    .btn-approve {
+        background: linear-gradient(135deg,#00ffa8,#00c6ff);
+        color: #012b2f;
+        border: none
+    }
+
+        .btn-approve:hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px)
         }
-        else if (Model.Action == PlugGo.Models.StationRequestAction.Delete)
-        {
 
-            <span class="badge bg-danger me-2">Delete</span>
+    .btn-reject {
+        background: linear-gradient(135deg,#ff7a7a,#ff2e63);
+        color: #2a0010;
+        border: none
+    }
+
+        .btn-reject:hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px)
+        }
+
+    .btn-back {
+        background: rgba(255,255,255,.08);
+        border: 1px solid var(--border);
+        color: #eaf1ff
+    }
+
+        .btn-back:hover {
+            background: rgba(255,255,255,.12)
+        }
+</style>
+
+<div class="container cs-container">
+    <h2 class="cs-title">Заявка за зарядна станция</h2>
+
+    <div class="cs-subtle mb-2">
+        @if (isCreate)
+        {
+            <span class="badge-green">Create</span>
+        }
+        else if (isUpdate)
+        {
+            <span class="badge-green" style="background:linear-gradient(135deg,#ffec99,#ffd43b);border-color:#e1b300;color:#3a2a00">Update</span>
+        }
+        else if (isDelete)
+        {
+            <span class="badge-green" style="background:linear-gradient(135deg,#ffa8a8,#ff6b6b);border-color:#ff4e6e;color:#230007">Delete</span>
         }
         else
         {
-
-            <span class="badge bg-secondary me-2">N/A</span>
+            <span class="badge-green" style="background:rgba(173,197,255,.18);border-color:rgba(173,197,255,.45)">N/A</span>
         }
-
         @if (Model.ChargingStationId != null)
         {
-            <span class="badge bg-info">StationId: @Model.ChargingStationId</span>
+            <span class="cs-subtle ms-2">StationId: <b>@Model.ChargingStationId</b></span>
         }
     </div>
 
-    <dl class="row">
-        <dt class="col-sm-3">Име</dt>
-        <dd class="col-sm-9">@Model.Name</dd>
-
-        <dt class="col-sm-3">Адрес</dt>
-        <dd class="col-sm-9">@Model.Address</dd>
-
-        <dt class="col-sm-3">Описание</dt>
-        <dd class="col-sm-9">@Model.Description</dd>
-
-        <dt class="col-sm-3">Типове конектори</dt>
-        <dd class="col-sm-9">
-            @if (!string.IsNullOrWhiteSpace(Model.ConnectorTypesCsv))
+    @if (isUpdate && changeChips.Any())
+    {
+        <div class="cs-card mb-3" style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;">
+            <div class="cs-chip-label" style="margin:0;">Промени</div>
+            @foreach (var chip in changeChips)
             {
-                foreach (var c in Model.ConnectorTypesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    <span class="badge bg-primary me-1">@c.Trim()</span>
-                }
+                <span class="tag-check" style="cursor:default;">
+                    <span class="check" style="background:#19d27c;border-color:#19d27c;box-shadow:inset 0 0 0 3px #0b2d23"></span>
+                    <span class="label">@chip</span>
+                </span>
             }
-            else
-            {
-                <span class="text-muted">Няма данни</span>
-            }
-        </dd>
+        </div>
+    }
 
-        <dt class="col-sm-3">Работно време</dt>
-        <dd class="col-sm-9">
-            @if (hours?.is247 == true)
-            {
-                <span class="badge bg-success">Работи 24/7</span>
-            }
-            else if (hours?.days != null)
-            {
-                <table class="table table-sm table-bordered w-auto small">
-                    <thead><tr><th>Ден</th><th>От</th><th>До</th></tr></thead>
-                    <tbody>
-                        @{
-                            var map = new Dictionary<string, string> {
-                                        {"mon","Понеделник"}, {"tue","Вторник"}, {"wed","Сряда"}, {"thu","Четвъртък"},
-                                        {"fri","Петък"}, {"sat","Събота"}, {"sun","Неделя"}
-                                        };
-                            foreach (var d in map)
-                            {
-                                var day = hours.days?[d.Key];
-                                bool open = day?.open ?? false;
-                                if (open)
+    <div class="row g-3">
+        @if (!isCreate)
+        {
+            <div class="col-lg-6">
+                <div class="cs-card cs-card-strong">
+                    <div class="cs-chip-label">Текуща станция</div>
+
+                    <div class="photo-box mb-3">
+                        @if (!string.IsNullOrWhiteSpace(currentPhotoUrl))
+                        {
+                            <img src="@currentPhotoUrl" alt="Текуща снимка" />
+                        }
+                        else
+                        {
+                            <div class="cs-subtle">Няма качена снимка</div>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="cs-chip-label">Карта</div>
+                        @if (hasOrigCoords)
+                        {
+                            <div id="map-current" class="mini-map"></div>
+                            <div class="cs-subtle mt-1"><span class="legend-dot legend-current"></span> Текуща позиция</div>
+                        }
+                        else
+                        {
+                            <div class="cs-subtle">Няма координати</div>
+                        }
+                    </div>
+
+                    <div class="mb-3"><div class="cs-chip-label">Име</div><div>@(orig?.Name as string ?? "—")</div></div>
+                    <div class="mb-3"><div class="cs-chip-label">Адрес</div><div>@(orig?.Address as string ?? "—")</div></div>
+                    <div class="mb-3"><div class="cs-chip-label">Описание</div><div>@(orig?.Description as string ?? "—")</div></div>
+
+                    <div class="mb-3">
+                        <div class="cs-chip-label">Типове конектори</div>
+                        <div>
+                            @{
+                                var csv = (orig?.ConnectorTypesCsv as string) ?? "";
+                                var items = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                                if (items.Any())
                                 {
-                                    <tr><td>@d.Value</td><td>@(day?.from ?? "-")</td><td>@(day?.to ?? "-")</td></tr>
-                                    ;
+                                    foreach (var c in items)
+                                    {
+                                        <span class="tag-check" style="cursor:default;">
+                                            <span class="check" style="background:#19d27c;border-color:#19d27c;box-shadow:inset 0 0 0 3px #0b2d23"></span>
+                                            <span class="label">@c</span>
+                                        </span>
+                                    }
                                 }
                                 else
                                 {
-                                    <tr class="text-muted"><td>@d.Value</td><td colspan="2">Затворено</td></tr>
-                                    ;
+                                    <span class="cs-subtle">Няма данни</span>
                                 }
                             }
-                        }
-                    </tbody>
-                </table>
-            }
-            else
-            {
-                <span class="text-muted">Няма данни</span>
-            }
-        </dd>
+                        </div>
+                    </div>
 
-        <dt class="col-sm-3">Снимки</dt>
-        <dd class="col-sm-9">
-            @if (Model.Photos?.Any() == true)
-            {
-                <div class="d-flex flex-wrap gap-2">
-                    @foreach (var p in Model.Photos)
+                    <div class="mb-1"><div class="cs-chip-label">Работно време</div>@RenderHours(origHours)</div>
+                </div>
+            </div>
+        }
+
+        <div class="col-lg-6">
+            <div class="cs-card cs-card-strong">
+                <div class="cs-chip-label">Поискано от потребителя</div>
+
+                <div class="photo-box mb-3">
+                    @if (!string.IsNullOrWhiteSpace(requestedPhotoUrl))
                     {
-                        var b64 = Convert.ToBase64String(p.ImageData);
-                        <img class="img-thumbnail mb-2 me-2"
-                             style="max-height:160px;object-fit:cover"
-                             src="data:@p.ContentType;base64,@b64"
-                             alt="@p.FileName" />
+                        <img src="@requestedPhotoUrl" alt="Поисканата снимка" />
+                    }
+                    else
+                    {
+                        <div class="cs-subtle">Няма качени снимки</div>
                     }
                 </div>
-            }
-            else
-            {
-                <span class="text-muted">Няма качени снимки.</span>
-            }
-        </dd>
-    </dl>
 
-    <div id="admin-map" style="height:400px;border:1px solid #ccc;border-radius:12px;" class="mb-3"></div>
+                <div class="mb-3">
+                    <div class="cs-chip-label">Карта</div>
+                    @if (hasReqCoords)
+                    {
+                        <div id="map-requested" class="mini-map"></div>
+                        @if (!isCreate && hasOrigCoords)
+                        {
+                            <div class="cs-subtle mt-1"><span class="legend-dot legend-requested"></span> Поискано местоположение</div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="cs-subtle">Няма координати</div>
+                    }
+                </div>
 
-    <div class="d-flex gap-2">
-        <form asp-action="Approve" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.Id" />
-            <button type="submit" class="btn btn-success">✅ Одобри</button>
-        </form>
-        <form asp-action="Reject" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.Id" />
-            <input name="note" class="form-control d-inline-block" style="max-width:280px" placeholder="Причина (по избор)" />
-            <button type="submit" class="btn btn-danger">❌ Откажи</button>
-        </form>
-        <a asp-action="Index" class="btn btn-secondary">⬅ Назад</a>
+                <div class="mb-3"><div class="cs-chip-label">Име</div><div>@(string.IsNullOrWhiteSpace(Model.Name) ? "—" : Model.Name)</div></div>
+                <div class="mb-3"><div class="cs-chip-label">Адрес</div><div>@(string.IsNullOrWhiteSpace(Model.Address) ? "—" : Model.Address)</div></div>
+                <div class="mb-3"><div class="cs-chip-label">Описание</div><div>@(string.IsNullOrWhiteSpace(Model.Description) ? "—" : Model.Description)</div></div>
+
+                <div class="mb-3">
+                    <div class="cs-chip-label">Типове конектори</div>
+                    <div>
+                        @{
+                            var reqCsv = (Model.ConnectorTypesCsv ?? "");
+                            var reqItems = reqCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                            if (reqItems.Any())
+                            {
+                                foreach (var c in reqItems)
+                                {
+                                    <span class="tag-check" style="cursor:default;">
+                                        <span class="check" style="background:#19d27c;border-color:#19d27c;box-shadow:inset 0 0 0 3px #0b2d23"></span>
+                                        <span class="label">@c</span>
+                                    </span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="cs-subtle">Няма данни</span>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <div class="mb-1"><div class="cs-chip-label">Работно време</div>@RenderHours(reqHours)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="action-bar mt-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap:.6rem;">
+            <div class="flex-grow-1">
+                <input form="rejectForm" name="note" class="form-control" placeholder="Добави коментар при отхвърляне (по избор)" />
+            </div>
+            <div class="d-flex align-items-center" style="gap:.5rem;">
+                <form asp-action="Approve" method="post" class="m-0" id="approveForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-pill btn-approve">✅ Одобри</button>
+                </form>
+
+                <form asp-action="Reject" method="post" class="m-0" id="rejectForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-pill btn-reject">❌ Откажи</button>
+                </form>
+
+                <a asp-action="Index" class="btn btn-pill btn-back">⬅ Назад</a>
+            </div>
+        </div>
     </div>
 </div>
 
+@functions {
+    IHtmlContent RenderHours(dynamic hours)
+    {
+        var map = new Dictionary<string, string> {
+            {"mon","Понеделник"},{"tue","Вторник"},{"wed","Сряда"},
+            {"thu","Четвъртък"},{"fri","Петък"},{"sat","Събота"},{"sun","Неделя"}
+        };
+
+        if (hours?.is247 == true)
+            return new HtmlString("<span class=\"cs-chip-label\" style=\"background:rgba(25,210,124,.18);border-color:rgba(25,210,124,.45);color:#5ff0ae\">Работи 24/7</span>");
+
+        if (hours?.days != null)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("<table class=\"hours\"><thead><tr><th>Ден</th><th>От</th><th>До</th></tr></thead><tbody>");
+            foreach (var d in map)
+            {
+                dynamic day = hours.days?[d.Key];
+                bool open = day?.open ?? false;
+                if (open)
+                    sb.Append($"<tr><td>{d.Value}</td><td>{(day?.from ?? "—")}</td><td>{(day?.to ?? "—")}</td></tr>");
+                else
+                    sb.Append($"<tr><td>{d.Value}</td><td class=\"closed\" colspan=\"2\">Затворено</td></tr>");
+            }
+            sb.Append("</tbody></table>");
+            return new HtmlString(sb.ToString());
+        }
+        return new HtmlString("<span class=\"cs-subtle\">Няма данни</span>");
+    }
+}
+
 @section Scripts {
     <script>
-        function initAdminMap() {
-            const pos = { lat: parseFloat("@lat"), lng: parseFloat("@lng") };
-            if (isNaN(pos.lat) || isNaN(pos.lng)) return;
-            const map = new google.maps.Map(document.getElementById('admin-map'), { center: pos, zoom: 15 });
-            new google.maps.Marker({ position: pos, map, title: "@Model.Name" });
-        }
-        window.initAdminMap = initAdminMap;
+        // Google callback – сигурно стартиране
+        window.initAdminMaps = function(){
+          const inv = (s)=>Number((s||'').toString().replace(',', '.'));
+          const latReq = inv('@latReqStr'), lngReq = inv('@lngReqStr');
+          const latOrig = inv('@(latOrigStr ?? "")'), lngOrig = inv('@(lngOrigStr ?? "")');
+
+          const hasReq = Number.isFinite(latReq) && Number.isFinite(lngReq);
+          const hasOrig = Number.isFinite(latOrig) && Number.isFinite(lngOrig);
+
+          function mini(elId, pos, color){
+            const el = document.getElementById(elId); if(!el) return;
+            const map = new google.maps.Map(el, { center: pos, zoom: 15, mapTypeControl:false, streetViewControl:false, fullscreenControl:false });
+            new google.maps.Marker({ position: pos, map,
+              icon:{ path:google.maps.SymbolPath.CIRCLE, scale:10, fillColor:color, fillOpacity:.95, strokeWeight:2, strokeColor:"#0b2d23" }
+            });
+          }
+
+          if (hasOrig) mini('map-current',   {lat:latOrig,lng:lngOrig}, '#00e0ff');
+          if (hasReq)  mini('map-requested', {lat:latReq, lng:lngReq }, '#19d27c');
+        };
     </script>
-    <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&callback=initAdminMap" async defer></script>
+    <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&callback=initAdminMaps" async defer></script>
 }

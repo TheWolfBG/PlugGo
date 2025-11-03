@@ -45,8 +45,8 @@
            Данни за App станции (одобрени)
         ========================= */
         const appStations = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(
-                                    ViewBag.AppStationsApproved ?? (Model?.AppStationsApproved ?? new List<object>())
-                    ));
+                    ViewBag.AppStationsApproved ?? (Model?.AppStationsApproved ?? new List<object>())
+            ));
 </script>
 
     <script>
@@ -283,21 +283,16 @@
         }
 
         function bindInfoWindowInteractions(info) {
-          // последната отворена карта
           const cards = document.querySelectorAll('.gm-style .gm-style-iw-c .iw-card');
           const card  = cards.length ? cards[cards.length - 1] : null;
           if (!card) return;
 
-          // нашият X
           const x = card.querySelector('.iw-x');
           if (x) x.onclick = () => info.close();
 
-          // „Работно време“ – отворено по подразбиране
           const toggle  = card.querySelector('[data-action="toggle-hours"]');
           const content = card.querySelector('[data-hours-content]');
           const chev    = card.querySelector('.iw-hours__chev');
-
-
 
           if (content && !content.classList.contains('open')) {
             content.classList.add('open');
@@ -311,31 +306,23 @@
             });
           }
 
-          // Блокирай zoom на картата САМО във вътрешните скрол елементи
-          const block = (e) => { e.stopPropagation(); e.preventDefault(); }; // <= добавяме preventDefault
           const events = ['wheel','mousewheel','DOMMouseScroll','touchmove'];
 
-              // скрол зона — спираме само „пробиването“ към картата, НЕ и default скрола
-        const scrollers = card.querySelectorAll('.iw-scroll');
-        const stopOnly = (e) => e.stopPropagation();
-
-        scrollers.forEach(el => {
-          // колелце/тъчпад
-          ['wheel','mousewheel','DOMMouseScroll'].forEach(ev => {
-            el.addEventListener(ev, stopOnly, { passive: true });
+          // скрол зона — спираме „пробиването“ към картата, без да чупим нормалния скрол
+          const scrollers = card.querySelectorAll('.iw-scroll');
+          const stopOnly = (e) => e.stopPropagation();
+          scrollers.forEach(el => {
+            ['wheel','mousewheel','DOMMouseScroll'].forEach(ev => {
+              el.addEventListener(ev, stopOnly, { passive: true });
+            });
+            el.addEventListener('touchmove', stopOnly, { passive: true });
           });
-          // touch вертикален скрол
-          el.addEventListener('touchmove', stopOnly, { passive: true });
-        });
 
-
-          // и самият разгъваем контейнер, ако има преливане
           if (content) {
+            const block = (e) => { e.stopPropagation(); e.preventDefault(); };
             events.forEach(ev => content.addEventListener(ev, block, { passive:false }));
           }
         }
-
-
 
         /* escape за имена/адреси от Google */
         function escapeHtml(t){return (t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -502,7 +489,7 @@
         /* =========================
            Buttons
         ========================= */
-        function locateMe() { /* без промяна */
+        function locateMe() {
           if (!navigator.geolocation) { setBusy(false, 'Геолокацията не е налична.'); return; }
           setBusy(true, 'Откривам твоето местоположение…');
           getUserPositionPrecise().then(async pos=>{
@@ -526,7 +513,7 @@
           });
         }
 
-        function findNearestStation(){ /* без промяна логика */
+        function findNearestStation(){
           setBusy(true, 'Търся най-близката станция…');
           (async () => {
             let origin = null;
@@ -630,18 +617,25 @@
           // тема „като началната“
           try { document.body.classList.add('pg-surface'); } catch(e){}
 
-          // показвай HTTPS hint само ако е в DOM (за да не гръмне)
           if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
             var hint = document.getElementById('httpsHint');
             if (hint) hint.style.display = 'block';
           }
 
+          // ВАЖНО: изрично ROADMAP + включени контроли за тип на картата
           map = new google.maps.Map(document.getElementById('map'), {
             center: { lat: 42.7339, lng: 25.4858 },
             zoom: 7,
-            mapTypeControl: false,
+            mapTypeId: google.maps.MapTypeId.ROADMAP,
+            mapTypeControl: true,
+            mapTypeControlOptions: {
+              style: google.maps.MapTypeControlStyle.HORIZONTAL_BAR,
+              position: google.maps.ControlPosition.TOP_RIGHT,
+              mapTypeIds: [google.maps.MapTypeId.ROADMAP, google.maps.MapTypeId.SATELLITE, google.maps.MapTypeId.HYBRID, google.maps.MapTypeId.TERRAIN]
+            },
             streetViewControl: false,
-            // НОВО: за да може вътре в картата/инфо прозореца да скролваш без zoom
+            fullscreenControl: true,
+            // вътре в картата/инфо прозореца да скролваш без zoom
             gestureHandling: 'cooperative'
           });
 

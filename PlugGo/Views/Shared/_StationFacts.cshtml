@@ -1,0 +1,83 @@
+﻿@model PlugGo.ViewModels.StationFactsVM
+@{
+    var hours = Model.HoursDynamic;
+    var map = new Dictionary<string, string> {
+        {"mon","Понеделник"}, {"tue","Вторник"}, {"wed","Сряда"},
+        {"thu","Четвъртък"}, {"fri","Петък"}, {"sat","Събота"}, {"sun","Неделя"}
+    };
+}
+<dl class="kv">
+    <dt>Име</dt>
+    <dd>@(string.IsNullOrWhiteSpace(Model.Name) ? "—" : Model.Name)</dd>
+    <dt>Адрес</dt>
+    <dd>@(string.IsNullOrWhiteSpace(Model.Address) ? "—" : Model.Address)</dd>
+    <dt>Описание</dt>
+    <dd>@(string.IsNullOrWhiteSpace(Model.Description) ? "—" : Model.Description)</dd>
+    <dt>Конектори</dt>
+    <dd>
+        @{
+            var csv = Model.ConnectorTypesCsv ?? "";
+            var items = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (items.Any())
+            {
+                foreach (var c in items)
+                {
+                    <span class="connector-chip">@c</span>
+                }
+            }
+            else
+            {
+                <span class="subtle">Няма данни</span>
+            }
+        }
+    </dd>
+    <dt>Работно време</dt>
+    <dd>
+        @if (hours?.is247 == true)
+        {
+            <span class="connector-chip">Работи 24/7</span>
+        }
+        else if (hours?.days != null)
+        {
+            <table class="hours">
+                <thead><tr><th>Ден</th><th>От</th><th>До</th></tr></thead>
+                <tbody>
+                    @foreach (var d in map)
+                    {
+                        var day = hours.days?[d.Key];
+                        bool open = day?.open ?? false;
+                        if (open)
+                        {
+                            <tr><td>@d.Value</td><td>@(day?.from ?? "—")</td><td>@(day?.to ?? "—")</td></tr>
+                        }
+                        else
+                        {
+                            <tr><td>@d.Value</td><td class="closed" colspan="2">Затворено</td></tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <span class="subtle">Няма данни</span>
+        }
+    </dd>
+    <dt>Снимки</dt>
+    <dd>
+        @if (Model.Photos?.Any() == true)
+        {
+            <div class="photo-grid">
+                @foreach (var p in Model.Photos)
+                {
+                    var b64 = Convert.ToBase64String(p.ImageData);
+                    <img src="data:@p.ContentType;base64,@b64" alt="@p.FileName" />
+                }
+            </div>
+        }
+        else
+        {
+            <span class="subtle">Няма качени снимки</span>
+        }
+    </dd>
+</dl>

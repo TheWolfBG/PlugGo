@@ -2,44 +2,77 @@
 @{
     ViewData["Title"] = "Моите станции";
 }
+<link rel="stylesheet" href="~/css/charging-stations.css" asp-append-version="true" />
+<div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
 
-<h1 class="mb-3">Управление на моите станции</h1>
+<div class="container cs-container">
+    <h2 class="cs-title">Управление на моите станции</h2>
 
-@if (TempData["Info"] != null)
-{
-    <div class="alert alert-info">@TempData["Info"]</div>
-}
+    @if (TempData["Info"] != null)
+    {
+        <div class="alert alert-info">@TempData["Info"]</div>
+    }
 
-<p>
-    <a class="btn btn-success" asp-controller="StationRequests" asp-action="Create">
-        Заяви нова станция
-    </a>
-</p>
+    <div class="cs-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="cs-subtle">Списък на станциите, които управляваш.</span>
+            <a class="btn btn-glow" asp-controller="StationRequests" asp-action="Create">Заяви нова станция</a>
+        </div>
 
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>Име</th>
-            <th>Адрес</th>
-            <th>Координати</th>
-            <th>Конектори</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var s in Model)
-        {
-            <tr>
-                <td>@s.Name</td>
-                <td>@s.Address</td>
-                <td>@s.Lat, @s.Lng</td>
-                <td>@s.ConnectorTypesCsv</td>
-                <td class="text-nowrap">
-                    <a class="btn btn-primary btn-sm" asp-action="Details" asp-route-id="@s.Id">Детайли</a>
-                    <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@s.Id">Изпрати промяна</a>
-                    <a class="btn btn-danger btn-sm" asp-action="Delete" asp-route-id="@s.Id">Заяви изтриване</a>
-                </td>
-            </tr>
+        <div class="list-stations">
+            @foreach (var s in Model)
+            {
+                var connectors = (s.ConnectorTypesCsv ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+                <div class="station-item">
+                    <div>
+                        <div class="cs-chip-label">Име</div>
+                        <div class="station-name">@s.Name</div>
+                    </div>
+
+                    <div>
+                        <div class="cs-chip-label">Координати</div>
+                        <div class="station-coords">@s.Lat, @s.Lng</div>
+                    </div>
+
+                    <div>
+                        <div class="cs-chip-label">Конектори</div>
+                        <div class="d-flex flex-wrap" style="gap:.35rem;">
+                            @foreach (var c in connectors)
+                            {
+                                <span class="badge-green">@c</span>
+                            }
+                            @if (!connectors.Any())
+                            {
+                                <span class="cs-subtle">—</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="station-actions">
+                        <a class="btn btn-sky btn-sm" asp-action="Details" asp-route-id="@s.Id">Детайли</a>
+                        <a class="btn btn-warn btn-sm" asp-action="Edit" asp-route-id="@s.Id">Изпрати промяна</a>
+                        <a class="btn btn-danger-soft btn-sm" asp-action="Delete" asp-route-id="@s.Id">Заяви изтриване</a>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        function toast(type, title, message){
+          const root=document.getElementById('toast-root'); if(!root) return;
+          const el=document.createElement('div');
+          el.className=`toastx toastx--${type}`;
+          el.innerHTML=`<div>${title?`<b>${title}</b>`:''}<div class="msg">${message||''}</div></div><div class="close">✕</div>`;
+          el.querySelector('.close').onclick=()=>el.remove();
+          root.appendChild(el); setTimeout(()=>{try{el.remove()}catch{}},5000);
         }
-    </tbody>
-</table>
+    </script>
+    @if (TempData["Info"] != null)
+    {
+        <script> toast('success','Готово','@TempData["Info"]'); </script>
+    }
+}

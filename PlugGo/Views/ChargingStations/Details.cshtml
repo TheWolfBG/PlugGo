@@ -1,25 +1,114 @@
-﻿@model PlugGo.Models.ChargingStation
+﻿@using System.Globalization
+@using Microsoft.Extensions.Options
+@inject IOptions<PlugGo.GoogleMapsOptions> GoogleMaps
+@model PlugGo.Models.ChargingStation
+
 @{
     ViewData["Title"] = "Детайли";
+    string latStr = Model.Lat.ToString("G", CultureInfo.InvariantCulture);
+    string lngStr = Model.Lng.ToString("G", CultureInfo.InvariantCulture);
+    var ver = (Model.ApprovedAt?.Ticks ?? Model.CreatedAt.Ticks).ToString();
 }
-<h1>Детайли за станция</h1>
-<dl class="row">
-    <dt class="col-sm-2">Име</dt>
-    <dd class="col-sm-10">@Model.Name</dd>
-    <dt class="col-sm-2">Адрес</dt>
-    <dd class="col-sm-10">@Model.Address</dd>
-    <dt class="col-sm-2">Координати</dt>
-    <dd class="col-sm-10">@Model.Lat, @Model.Lng</dd>
-    <dt class="col-sm-2">Работно време</dt>
-    <dd class="col-sm-10">@Model.OpeningHours</dd>
-    <dt class="col-sm-2">Конектори</dt>
-    <dd class="col-sm-10">@Model.ConnectorTypesCsv</dd>
-    <dt class="col-sm-2">Описание</dt>
-    <dd class="col-sm-10">@Model.Description</dd>
-</dl>
+<link rel="stylesheet" href="~/css/charging-stations.css" asp-append-version="true" />
 
-<div class="mt-3">
-    <a class="btn btn-warning" asp-action="Edit" asp-route-id="@Model.Id">Изпрати промяна</a>
-    <a class="btn btn-danger" asp-action="Delete" asp-route-id="@Model.Id">Заяви изтриване</a>
-    <a class="btn btn-secondary" asp-action="Index">Назад</a>
+<div class="container cs-container">
+    <h2 class="cs-title">Детайли за станция</h2>
+
+    <div class="cs-card cs-card-strong">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="mb-3">
+                    <div class="cs-chip-label">Име</div>
+                    <div class="station-name">@Model.Name</div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="cs-chip-label">Координати</div>
+                    <div class="station-coords" style="font-size:1.05rem">@latStr, @lngStr</div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="cs-chip-label">Конектори</div>
+                    @{
+                        var conns = (Model.ConnectorTypesCsv ?? "")
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    }
+                    <div class="d-flex flex-wrap" style="gap:.35rem;">
+                        @foreach (var c in conns)
+                        {
+                            <span class="badge-green">@c</span>
+                        }
+                        @if (!conns.Any())
+                        {
+                            <span class="cs-subtle">—</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="cs-chip-label">Описание</div>
+                    <div>@(string.IsNullOrWhiteSpace(Model.Description) ? Html.Raw("<span class='cs-subtle'>—</span>") : Model.Description)</div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="cs-chip-label">Работно време</div>
+                    <div id="oh-view"></div>
+                    <input type="hidden" id="oh-json" value="@Model.OpeningHours" />
+                </div>
+
+                <div class="mt-2 d-flex" style="gap:.5rem;">
+                    <a class="btn btn-warn" asp-action="Edit" asp-route-id="@Model.Id">Изпрати промяна</a>
+                    <a class="btn btn-danger-soft" asp-action="Delete" asp-route-id="@Model.Id">Заяви изтриване</a>
+                    <a class="btn btn-ghost" asp-action="Index">Назад</a>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="mb-3 cs-photo">
+                    <img alt="Снимка на станцията"
+                         src="@Url.Action("Photo", "ChargingStations", new { id = Model.Id, v = ver })"
+                         onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 800 500&quot;><defs><linearGradient id=&quot;g&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;0&quot; y2=&quot;1&quot;><stop stop-color=&quot;%2316282f&quot; offset=&quot;0&quot;/><stop stop-color=&quot;%2312202a&quot; offset=&quot;1&quot;/></linearGradient></defs><rect fill=&quot;url(%23g)&quot; width=&quot;800&quot; height=&quot;500&quot;/><text x=&quot;50%&quot; y=&quot;52%&quot; fill=&quot;%23a9c9ff&quot; font-size=&quot;28&quot; text-anchor=&quot;middle&quot; font-family=&quot;Segoe UI, Roboto, Arial&quot;>Няма снимка</text></svg>'" />
+                </div>
+
+                <div id="details-map" class="cs-map"></div>
+            </div>
+
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function(){ // Opening hours viewer
+          const host=document.getElementById('oh-view');
+          const raw=document.getElementById('oh-json')?.value?.trim();
+          let data=null; try{ data=raw?JSON.parse(raw):null }catch{ data=null }
+          if(!host){return}
+          if(!data){ host.innerHTML='<span class="cs-subtle">—</span>'; return }
+          if(data.is247){ host.innerHTML='<span class="badge-green">Работи 24/7</span>'; return }
+          const days=[['mon','Понеделник'],['tue','Вторник'],['wed','Сряда'],['thu','Четвъртък'],['fri','Петък'],['sat','Събота'],['sun','Неделя']];
+          const frag=document.createDocumentFragment();
+          days.forEach(([k,n])=>{
+            const d=(data.days||{})[k]||{};
+            const row=document.createElement('div');
+            row.className='oh-row';
+            row.innerHTML=`<div class="oh-day">${n}</div>
+                           <div class="oh-chip"><span class="dot" style="${d.open?'background:#19d27c;border-color:#19d27c;box-shadow:inset 0 0 0 3px #0b2d23;':''}"></span><span>${d.open?'Отворено':'Затворено'}</span></div>
+                           <div class="cs-subtle" style="font-weight:700">${d.open&&d.from?d.from:'—'}</div>
+                           <div class="cs-subtle" style="font-weight:700">${d.open&&d.to?d.to:'—'}</div>`;
+            frag.appendChild(row);
+          });
+          host.appendChild(frag);
+        })();
+
+        function initDetailsMap(){
+          const el=document.getElementById('details-map');
+          const lat=parseFloat('@latStr'), lng=parseFloat('@lngStr');
+          const center=(!isNaN(lat)&&!isNaN(lng))?{lat,lng}:{lat:42.7339,lng:25.4858};
+          const map=new google.maps.Map(el,{center,zoom:(!isNaN(lat)&&!isNaN(lng))?15:7,mapTypeControl:false,streetViewControl:false,fullscreenControl:true});
+          if(!isNaN(lat)&&!isNaN(lng)) new google.maps.Marker({position:{lat,lng},map});
+        }
+        window.initDetailsMap=initDetailsMap;
+    </script>
+    <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&callback=initDetailsMap" async defer></script>
+}

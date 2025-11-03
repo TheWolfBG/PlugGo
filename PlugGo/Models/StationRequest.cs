@@ -23,8 +23,11 @@
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? ReviewedAt { get; set; }
         public string? ReviewedById { get; set; }
+        public bool SeenByUser { get; set; } = false;
+        public DateTime? UserSeenAt { get; set; }
 
         public ICollection<StationRequestPhoto> Photos { get; set; } = new List<StationRequestPhoto>();
+
     }
 
     public class StationRequestPhoto

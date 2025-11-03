@@ -7,7 +7,6 @@
 }
 
 <main id="content" role="main">
-
     <section class="hero">
         <div class="hero-left">
             <div class="kicker">Електромобили • Зареждане • Умни маршрути</div>
@@ -19,53 +18,186 @@
                 правиш <strong>резервации</strong> и следваш маршрути с реален статус и ETA. AI предвижда пиковете и
                 избира най-удобните точки по пътя.
             </p>
+
+            <!-- === ИНТЕРАКТИВНА КОЛА — силует по Peugeot 508 (2013) GT === -->
+            <div class="hero-visual" id="carBox">
+                <div class="car-stage">
+                    <svg class="car-svg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="carBodyGrad" x1="0" x2="1">
+                                <stop offset="0" stop-color="#7dd6ff" />
+                                <stop offset="1" stop-color="#67f5cc" />
+                            </linearGradient>
+
+                            <filter id="glowHead" x="-50%" y="-50%" width="200%" height="200%">
+                                <feGaussianBlur stdDeviation="6" result="b" />
+                                <feMerge>
+                                    <feMergeNode in="b" />
+                                    <feMergeNode in="SourceGraphic" />
+                                </feMerge>
+                            </filter>
+
+                            <filter id="glowTail" x="-50%" y="-50%" width="200%" height="200%">
+                                <feGaussianBlur stdDeviation="5" result="b" />
+                                <feMerge>
+                                    <feMergeNode in="b" />
+                                    <feMergeNode in="SourceGraphic" />
+                                </feMerge>
+                            </filter>
+
+                            <linearGradient id="rimGrad" x1="0" x2="1">
+                                <stop offset="0" stop-color="#cfe6ff" />
+                                <stop offset="1" stop-color="#9fb7cc" />
+                            </linearGradient>
+
+                            <linearGradient id="groundGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="rgba(0,0,0,.35)" />
+                                <stop offset="1" stop-color="rgba(0,0,0,0)" />
+                            </linearGradient>
+                        </defs>
+
+                        <!-- сянка под колата -->
+                        <ellipse cx="600" cy="420" rx="380" ry="40"
+                                 fill="url(#groundGrad)" opacity=".65" class="car-underglow" />
+
+                        <!-- каросерия (по 508) -->
+                        <g class="car-body">
+                            <!-- Основен силует: по-дълга задна част, плавен покрив, къс преден надвес -->
+                            <path class="car-shell"
+                                  d="M110,340
+                                     C140,330 180,325 220,322
+                                     C260,290 335,270 430,265
+                                     C515,260 620,262 700,270
+                                     C760,240 830,230 900,236
+                                     C1000,245 1070,280 1090,305
+                                     L1110,320 1110,342
+                                     C1065,350 1000,356 945,356
+                                     L900,356
+                                     C885,318 845,296 808,296
+                                     C770,296 734,316 718,356
+                                     L504,356
+                                     C490,318 454,296 416,296
+                                     C378,296 344,318 330,356
+                                     L240,356
+                                     C205,356 165,352 120,348 Z"
+                                  fill="rgba(14,26,46,.92)"
+                                  stroke="rgba(255,255,255,.08)"
+                                  stroke-width="2" />
+
+                            <!-- линия на прозорците -->
+                            <path d="M240,322 C340,282 560,262 745,274 C820,279 900,295 950,318"
+                                  stroke="url(#carBodyGrad)" stroke-width="3" fill="none" opacity=".5" />
+
+                            <!-- долен кант -->
+                            <path d="M150,340 L1095,346" stroke="rgba(255,255,255,.06)" stroke-width="2" fill="none" />
+
+                            <!-- капак/стъкло щрих -->
+                            <path d="M320,280 C470,262 635,252 770,260 C845,265 920,282 972,306
+                                     L812,308 C760,266 590,266 460,284 Z"
+                                  fill="rgba(120,160,220,.12)"
+                                  stroke="rgba(200,230,255,.18)" stroke-width="1.4" />
+
+                            <!-- GT badge -->
+                            <g class="badge-gt" transform="translate(560,287)">
+                                <rect x="-22" y="-16" width="48" height="26" rx="6"
+                                      fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.18)" />
+                                <text x="2" y="2" text-anchor="middle" dominant-baseline="middle"
+                                      font-family="Segoe UI, Roboto, Arial" font-size="14"
+                                      fill="url(#carBodyGrad)" font-weight="800">GT</text>
+                            </g>
+                        </g>
+
+                        <!-- ФАРОВЕ (отпред, вдясно) -->
+                        <g class="headlights" transform="translate(1035,318)">
+                            <!-- стилизирана „лиса“ на 508 -->
+                            <path d="M0,0 l42,-10 -8,26 -32,0 z" fill="#b6ffff" opacity="0.0" filter="url(#glowHead)" />
+                            <rect x="-10" y="-3" width="14" height="6" rx="3" fill="#e6ffff" opacity="0.0" filter="url(#glowHead)" />
+                        </g>
+
+                        <!-- СТОПОВЕ (отзад, вляво) -->
+                        <g class="taillights" transform="translate(180,320)">
+                            <!-- триъгълен мотив като на 508 -->
+                            <path d="M0,0 l-34,-10 -14,22 30,8 z" fill="#ff4d6b" opacity="0.0" filter="url(#glowTail)" />
+                            <path d="M-6,-6 l-20,-6 8,24 18,3 z" fill="#ff2344" opacity="0.0" filter="url(#glowTail)" />
+                        </g>
+
+                        <!-- порт за заряд (ляв заден) -->
+                        <g class="charge" transform="translate(250,315)">
+                            <circle r="10" fill="rgba(200,240,255,.16)"
+                                    stroke="rgba(120,190,255,.55)" stroke-width="2" />
+                            <path class="cable" d="M10,0 C90,20 180,-30 260,-10"
+                                  stroke="#76ffd8" stroke-width="4" fill="none"
+                                  stroke-dasharray="6 8" opacity="0" />
+                            <polygon class="bolt" points="20,-20 34,-20 26,0 44,0 10,30 18,10 2,10"
+                                     fill="#76ffd8" opacity="0" />
+                            <g class="ring" transform="translate(170,40)">
+                                <circle r="60" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6" />
+                                <circle class="ring-fg" r="60" fill="none" stroke="url(#carBodyGrad)"
+                                        stroke-width="6" stroke-linecap="round"
+                                        stroke-dasharray="377" stroke-dashoffset="377" />
+                            </g>
+                        </g>
+
+                        <!-- колела -->
+                        <g class="wheel w-front" transform="translate(780,356)">
+                            <circle r="78" fill="#0b1222" stroke="rgba(255,255,255,.08)" />
+                            <g class="spokes">
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(72)" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(144)" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(216)" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(288)" fill="url(#rimGrad)" />
+                            </g>
+                            <circle r="14" fill="#cfe6ff" />
+                        </g>
+
+                        <g class="wheel w-rear" transform="translate(420,356)">
+                            <circle r="78" fill="#0b1222" stroke="rgba(255,255,255,.08)" />
+                            <g class="spokes">
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(72)" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(144)" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(216)" fill="url(#rimGrad)" />
+                                <rect x="-6" y="-70" width="12" height="140" rx="6" transform="rotate(288)" fill="url(#rimGrad)" />
+                            </g>
+                            <circle r="14" fill="#cfe6ff" />
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Контроли -->
+                <div class="car-ui" role="toolbar" aria-label="Контроли на колата">
+                    <button type="button" class="chip" data-act="head">💡 Фарове</button>
+                    <button type="button" class="chip" data-act="tail">🔴 Стопове</button>
+                    <button type="button" class="chip" data-act="charge">⚡ Зареждане</button>
+                    <button type="button" class="chip" data-act="ride">🚗 Анимация</button>
+                </div>
+            </div>
+            <!-- /ИНТЕРАКТИВНА КОЛА -->
         </div>
 
         <aside class="hero-right" aria-label="Акценти">
             <article class="mini-card">
-                <div class="mini-head">
-                    <span class="pill">AI прогнози</span>
-                    <strong>Кога е най-свободно?</strong>
-                </div>
+                <div class="mini-head"><span class="pill">AI прогнози</span><strong>Кога е най-свободно?</strong></div>
                 <div class="mini-graph" aria-hidden="true">
-                    <span style="--h:28%"></span>
-                    <span style="--h:50%"></span>
-                    <span style="--h:36%"></span>
-                    <span style="--h:72%"></span>
-                    <span style="--h:44%"></span>
-                    <span style="--h:18%"></span>
-                    <span style="--h:26%"></span>
+                    <span style="--h:28%"></span><span style="--h:50%"></span><span style="--h:36%"></span>
+                    <span style="--h:72%"></span><span style="--h:44%"></span><span style="--h:18%"></span><span style="--h:26%"></span>
                 </div>
                 <p class="mini-note">Моделът прогнозира натовареността по часове и предлага алтернативи наблизо.</p>
             </article>
 
             <article class="mini-card">
-                <div class="mini-head">
-                    <span class="pill pill-blue">Резервации</span>
-                    <strong>Свободни слотове</strong>
-                </div>
+                <div class="mini-head"><span class="pill pill-blue">Резервации</span><strong>Свободни слотове</strong></div>
                 <div class="ring" role="img" aria-label="Примерен капацитет 68%">
-                    <svg viewBox="0 0 36 36">
-                        <circle class="bg" cx="18" cy="18" r="15"></circle>
-                        <circle class="fg" cx="18" cy="18" r="15" style="--p:68"></circle>
-                    </svg>
+                    <svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"></circle><circle class="fg" cx="18" cy="18" r="15" style="--p:68"></circle></svg>
                     <span class="ring-num">68%</span>
                 </div>
                 <p class="mini-note">Резервирай конкретен конектор и пристигни точно навреме.</p>
             </article>
 
             <article class="mini-card">
-                <div class="mini-head">
-                    <span class="pill pill-teal">Източници</span>
-                    <strong>Google Maps + App</strong>
-                </div>
-                <ul class="badges" aria-label="Типове конектори">
-                    <li>AC</li>
-                    <li>DC</li>
-                    <li>CCS</li>
-                    <li>Type-2</li>
-                    <li>CHAdeMO</li>
-                </ul>
+                <div class="mini-head"><span class="pill pill-teal">Източници</span><strong>Google Maps + App</strong></div>
+                <ul class="badges" aria-label="Типове конектори"><li>AC</li><li>DC</li><li>CCS</li><li>Type-2</li><li>CHAdeMO</li></ul>
                 <p class="mini-note">Комбинираме публични данни и общностни добавяния за по-пълна карта.</p>
             </article>
         </aside>
@@ -76,41 +208,12 @@
         <h2 class="h2">Всичко за зареждането — на едно място</h2>
 
         <div class="features" id="features">
-            <article class="card">
-                <span class="pill">Живо натоварване</span>
-                <h3>AI прогнози</h3>
-                <p class="muted">Предвиждаме пикови часове и предлагаме най-свободните станции наоколо.</p>
-            </article>
-
-            <article class="card">
-                <span class="pill pill-blue">Резервации</span>
-                <h3>Запази слот</h3>
-                <p class="muted">Резервираш конкретен конектор и зареждаш без чакане.</p>
-            </article>
-
-            <article class="card">
-                <span class="pill pill-teal">Навигация</span>
-                <h3>Маршрути с заряд</h3>
-                <p class="muted">Оптимизирани пътища през станции по Google Maps с реален статус и ETA.</p>
-            </article>
-
-            <article class="card">
-                <span class="pill">Общност</span>
-                <h3>Форум & отзиви</h3>
-                <p class="muted">Съвети, рейтинги и репорти за станции от реални шофьори.</p>
-            </article>
-
-            <article class="card">
-                <span class="pill pill-teal">Още станции</span>
-                <h3>Добави своя</h3>
-                <p class="muted">Безплатно публикуване на локация + базови статистики за посещаемост.</p>
-            </article>
-
-            <article class="card">
-                <span class="pill pill-blue">Източници</span>
-                <h3>Google Maps + App</h3>
-                <p class="muted">Съчетаваме публични и общностни данни за пълнота и актуалност.</p>
-            </article>
+            <article class="card"><span class="pill">Живо натоварване</span><h3>AI прогнози</h3><p class="muted">Предвиждаме пикови часове и предлагаме най-свободните станции наоколо.</p></article>
+            <article class="card"><span class="pill pill-blue">Резервации</span><h3>Запази слот</h3><p class="muted">Резервираш конкретен конектор и зареждаш без чакане.</p></article>
+            <article class="card"><span class="pill pill-teal">Навигация</span><h3>Маршрути с заряд</h3><p class="muted">Оптимизирани пътища през станции по Google Maps с реален статус и ETA.</p></article>
+            <article class="card"><span class="pill">Общност</span><h3>Форум & отзиви</h3><p class="muted">Съвети, рейтинги и репорти за станции от реални шофьори.</p></article>
+            <article class="card"><span class="pill pill-teal">Още станции</span><h3>Добави своя</h3><p class="muted">Безплатно публикуване на локация + базови статистики за посещаемост.</p></article>
+            <article class="card"><span class="pill pill-blue">Източници</span><h3>Google Maps + App</h3><p class="muted">Съчетаваме публични и общностни данни за пълнота и актуалност.</p></article>
         </div>
     </section>
 
@@ -118,22 +221,10 @@
         <div class="kicker">Статистика</div>
         <h2 id="statsTitle" class="h2">PlugGo накратко</h2>
         <div class="stats">
-            <div class="stat">
-                <div class="num" data-count="1240">0</div>
-                <div class="lbl">Станции в мрежата</div>
-            </div>
-            <div class="stat">
-                <div class="num" data-count="5400">0</div>
-                <div class="lbl">Успешни резервации</div>
-            </div>
-            <div class="stat">
-                <div class="num" data-count="98">0</div>
-                <div class="lbl">Града в покритие</div>
-            </div>
-            <div class="stat">
-                <div class="num" data-count="4.9">0</div>
-                <div class="lbl">Оценка от потребители</div>
-            </div>
+            <div class="stat"><div class="num" data-count="1240">0</div><div class="lbl">Станции в мрежата</div></div>
+            <div class="stat"><div class="num" data-count="5400">0</div><div class="lbl">Успешни резервации</div></div>
+            <div class="stat"><div class="num" data-count="98">0</div><div class="lbl">Града в покритие</div></div>
+            <div class="stat"><div class="num" data-count="4.9">0</div><div class="lbl">Оценка от потребители</div></div>
         </div>
     </section>
 </main>
@@ -166,5 +257,83 @@
           if(e.isIntersecting){ const el=e.target.querySelector('.num'); animCount(el, parseFloat(el.dataset.count)); sIo.unobserve(e.target); }
         }),{threshold:.6});
         document.querySelectorAll('.stat').forEach(s=>sIo.observe(s));
+
+        /* Интерактивна кола – фиксове за зареждането + коректни състояния */
+        (function(){
+          const box = document.getElementById('carBox');
+          if(!box) return;
+
+          const svg     = box.querySelector('svg.car-svg');
+          const head    = svg.querySelector('.headlights');
+          const tail    = svg.querySelector('.taillights');
+          const cable   = svg.querySelector('.cable');
+          const bolt    = svg.querySelector('.bolt');
+          const ring    = svg.querySelector('.ring-fg');
+          const wheels  = svg.querySelectorAll('.wheel');
+          const btns    = box.querySelectorAll('.chip');
+
+          const btn = (act)=>Array.from(btns).find(b=>b.dataset.act===act);
+
+          let state = {head:false, tail:false, charge:false, ride:false, p:0};
+
+          function applyBtnState(){
+            btns.forEach(b=>{
+              const on = state[b.dataset.act];
+              b.classList.toggle('playing', !!on);
+            });
+          }
+
+          function setHead(on){ state.head=!!on; head.querySelectorAll('*').forEach(n=>n.style.opacity=on?1:0); applyBtnState(); }
+          function setTail(on){ state.tail=!!on; tail.querySelectorAll('*').forEach(n=>n.style.opacity=on?1:0); applyBtnState(); }
+
+          function setCharge(on){
+            state.charge = !!on;
+            cable.style.opacity = on?1:0;
+            bolt.style.opacity  = on?1:0;
+            if(!on){
+              state.p = 0;
+              ring.style.strokeDashoffset = 377;
+            }
+            applyBtnState();
+          }
+
+          function setRide(on){
+            state.ride = !!on;
+            wheels.forEach(w=>w.classList.toggle('spin', on));
+            box.classList.toggle('wiggle', on);
+            applyBtnState();
+          }
+
+          /* основен рендер цикъл */
+          function tick(){
+            if(state.charge){
+              state.p = Math.min(1, state.p + 0.006);
+              ring.style.strokeDashoffset = 377 - 377*state.p;
+              if(state.p>=1){
+                box.classList.add('pulse');
+                setTimeout(()=>box.classList.remove('pulse'), 600);
+                setCharge(false); // автоматично спира зареждането на 100%
+              }
+            }
+            requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+
+          /* кликове по бутоните */
+          btns.forEach(b=>{
+            b.addEventListener('click', ()=>{
+              const act = b.dataset.act;
+              if(act==='head')   setHead(!state.head);
+              if(act==='tail')   setTail(!state.tail);
+              if(act==='charge') setCharge(!state.charge);
+              if(act==='ride')   setRide(!state.ride);
+            });
+          });
+
+          /* safeguard: ако изключиш charge, изчистваме всичко видимо към него */
+          box.addEventListener('mouseleave', ()=>{
+            if(!state.charge){ cable.style.opacity=0; bolt.style.opacity=0; }
+          });
+        })();
     </script>
 }

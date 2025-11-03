@@ -1,63 +1,325 @@
-﻿@model PlugGo.Models.ChargingStation
+﻿@using System.Globalization
+@using Microsoft.Extensions.Options
+@inject IOptions<PlugGo.GoogleMapsOptions> GoogleMaps
+@model PlugGo.Models.ChargingStation
+
 @{
     ViewData["Title"] = "Изпрати промяна";
+    string latStr = Model.Lat.ToString("G", CultureInfo.InvariantCulture);
+    string lngStr = Model.Lng.ToString("G", CultureInfo.InvariantCulture);
+    bool hasPending = (bool?)ViewBag.HasPending == true;
+    var ver = (Model.ApprovedAt?.Ticks ?? Model.CreatedAt.Ticks).ToString();
 }
-<h1>Предложи промени за „@Model.Name“</h1>
-<p class="text-muted">
-    Попълни желаните промени и изпрати. Администратор ще одобри преди да влязат в сила.
-</p>
+<link rel="stylesheet" href="~/css/charging-stations.css" asp-append-version="true" />
+<div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+<div class="container cs-container">
+    <h2 class="cs-title">Предложи промени за „@Model.Name“</h2>
+    <p class="cs-subtle">Попълни желаните промени и изпрати. Администратор ще одобри преди да влязат в сила.</p>
 
-<form asp-action="Edit" method="post">
-    <input type="hidden" asp-for="Id" />
-    <div class="mb-3">
-        <label asp-for="Name" class="form-label"></label>
-        <input asp-for="Name" class="form-control" />
-        <span asp-validation-for="Name" class="text-danger"></span>
-    </div>
+    <form asp-action="Edit" method="post" class="cs-card cs-card-strong" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <input asp-for="Address" id="Address" type="hidden" value="@Model.Address" />
 
-    <div class="mb-3">
-        <label asp-for="Address" class="form-label"></label>
-        <input asp-for="Address" class="form-control" />
-        <span asp-validation-for="Address" class="text-danger"></span>
-    </div>
+        @* Банер при чакаща заявка *@
+        @if (hasPending)
+        {
+            <div class="alert alert-warning mb-3">
+                Имате чакаща заявка за тази станция. Моля, изчакайте одобрение/отхвърляне преди нова промяна.
+            </div>
+        }
 
-    <div class="row">
-        <div class="col-md-6 mb-3">
-            <label asp-for="Lat" class="form-label"></label>
-            <input asp-for="Lat" class="form-control" />
-            <span asp-validation-for="Lat" class="text-danger"></span>
+        <div class="mb-3">
+            <div class="cs-chip-label">Име</div>
+            <input asp-for="Name" class="form-control" />
+            <span asp-validation-for="Name" class="text-danger"></span>
         </div>
-        <div class="col-md-6 mb-3">
-            <label asp-for="Lng" class="form-label"></label>
-            <input asp-for="Lng" class="form-control" />
-            <span asp-validation-for="Lng" class="text-danger"></span>
+
+        <div class="mb-3">
+            <div class="cs-chip-label">Описание</div>
+            <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="Description" class="text-danger"></span>
         </div>
-    </div>
 
-    <div class="mb-3">
-        <label asp-for="OpeningHours" class="form-label"></label>
-        <input asp-for="OpeningHours" class="form-control" />
-        <span asp-validation-for="OpeningHours" class="text-danger"></span>
-    </div>
+        <div class="mb-3">
+            <div class="cs-chip-label">Типове конектори</div>
+            <div class="d-flex flex-wrap" style="gap:.5rem;">
+                <label class="tag-check"><input type="checkbox" class="cs-conn" value="Type 2"><span class="check"></span><span class="label">Type 2</span></label>
+                <label class="tag-check"><input type="checkbox" class="cs-conn" value="CCS"><span class="check"></span><span class="label">CCS</span></label>
+                <label class="tag-check"><input type="checkbox" class="cs-conn" value="CHAdeMO"><span class="check"></span><span class="label">CHAdeMO</span></label>
+                <label class="tag-check"><input type="checkbox" class="cs-conn" value="Schuko"><span class="check"></span><span class="label">Schuko</span></label>
+            </div>
+        </div>
 
-    <div class="mb-3">
-        <label asp-for="ConnectorTypesCsv" class="form-label"></label>
-        <input asp-for="ConnectorTypesCsv" class="form-control" />
-        <span asp-validation-for="ConnectorTypesCsv" class="text-danger"></span>
-    </div>
+        <div class="mb-3">
+            <div class="cs-chip-label">Местоположение</div>
+            <div id="cs-map" class="cs-map"></div>
+            <small class="cs-subtle d-block mt-1">Кликни на картата или натисни бутона, за да избереш място.</small>
+            <button type="button" id="btn-mypos" class="btn btn-ghost btn-sm mt-2">📍 Моето местоположение</button>
+        </div>
 
-    <div class="mb-3">
-        <label asp-for="Description" class="form-label"></label>
-        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
-        <span asp-validation-for="Description" class="text-danger"></span>
-    </div>
+        <div class="mb-3">
+            <div class="cs-chip-label">Работно време</div>
 
-    <button class="btn btn-primary" type="submit">Изпрати за одобрение</button>
-    <a class="btn btn-secondary" asp-action="Index">Назад</a>
-</form>
+            <div class="oh-247">
+                <label class="cs-subtle mb-0">Работи 24/7</label>
+                <input type="checkbox" id="oh-247">
+                <div id="oh-247-switch" class="switch" role="button" aria-label="24/7"><div class="knob"></div></div>
+            </div>
+
+            <div id="oh-editor" class="cs-card">
+                @{
+                    string[] days = new[] { "Понеделник", "Вторник", "Сряда", "Четвъртък", "Петък", "Събота", "Неделя" };
+                    string[] keys = new[] { "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
+                    for (int i = 0; i < 7; i++)
+                    {
+                        <div class="oh-row" data-key="@keys[i]">
+                            <div class="oh-day">@days[i]</div>
+                            <label class="oh-chip">
+                                <input type="checkbox" class="oh-open">
+                                <span class="dot"></span>
+                                <span>Отворено</span>
+                            </label>
+                            <div class="oh-time">
+                                <input type="time" class="oh-from" disabled>
+                                <input type="time" class="oh-to" disabled>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+            <small class="cs-subtle">Съвет: щракни в поле „час“, за да се маркира „Отворено“ автоматично.</small>
+        </div>
+
+        <div class="mb-3">
+            <div class="cs-chip-label">Снимка</div>
+
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <div class="cs-photo" id="photo-current">
+                        <img alt="Текуща снимка"
+                             src="@Url.Action("Photo", "ChargingStations", new { id = Model.Id, v = ver })"
+                             onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 800 500&quot;><defs><linearGradient id=&quot;g&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;0&quot; y2=&quot;1&quot;><stop stop-color=&quot;%2316282f&quot; offset=&quot;0&quot;/><stop stop-color=&quot;%2312202a&quot; offset=&quot;1&quot;/></linearGradient></defs><rect fill=&quot;url(%23g)&quot; width=&quot;800&quot; height=&quot;500&quot;/><text x=&quot;50%&quot; y=&quot;52%&quot; fill=&quot;%23a9c9ff&quot; font-size=&quot;28&quot; text-anchor=&quot;middle&quot; font-family=&quot;Segoe UI, Roboto, Arial&quot;>Няма снимка</text></svg>'" />
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <input type="file" name="photo" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                    <div class="form-text">Избери файл, за да предложиш нова снимка (ще влезе в сила след одобрение).</div>
+                    <div class="cs-photo mt-2" id="photo-preview" style="display:none;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-2 d-flex" style="gap:.5rem;">
+            <button id="btn-submit" class="btn btn-glow" type="submit" @(hasPending ? "disabled" : "") title="">
+                Изпрати за одобрение
+            </button>
+            <a class="btn btn-ghost" asp-action="Index">Назад</a>
+        </div>
+
+        <input asp-for="Lat" id="Lat" type="hidden" />
+        <input asp-for="Lng" id="Lng" type="hidden" />
+        <input asp-for="ConnectorTypesCsv" id="ConnectorTypesCsv" type="hidden" />
+        <input asp-for="OpeningHours" id="OpeningHours" type="hidden" />
+    </form>
+</div>
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        /* ---------- Toast helper ---------- */
+        function toast(type, title, message){
+            const root=document.getElementById('toast-root'); if(!root) return;
+            const el=document.createElement('div');
+            el.className=`toastx toastx--${type}`;
+            el.innerHTML=`<div>${title?`<b>${title}</b>`:''}<div class="msg">${message||''}</div></div><div class="close">✕</div>`;
+            el.querySelector('.close').onclick=()=>el.remove();
+            root.appendChild(el);
+            setTimeout(()=>{try{el.remove()}catch{}},5000);
+        }
+
+        const HAS_PENDING = @(hasPending.ToString().ToLower());
+
+        /* ---------- Connectors ---------- */
+        (function(){const csv='@(Model.ConnectorTypesCsv ?? string.Empty)'.trim(); if(csv){const arr=csv.split(',').map(x=>x.trim().toLowerCase()); document.querySelectorAll('.cs-conn').forEach(c=>{ if(arr.includes(c.value.toLowerCase())) c.checked=true; });} buildConn();})();
+        function buildConn(){ ConnectorTypesCsv.value = Array.from(document.querySelectorAll('.cs-conn:checked')).map(x=>x.value.trim()).join(', '); }
+        document.querySelectorAll('.cs-conn').forEach(c=>c.addEventListener('change',()=>{ buildConn(); updateSubmitState(); }));
+
+        /* ---------- Opening hours ---------- */
+        const ohEditor=document.getElementById('oh-editor'); const oh247=document.getElementById('oh-247'); const oh247Switch=document.getElementById('oh-247-switch');
+        const btnSubmit=document.getElementById('btn-submit');
+
+        oh247Switch.addEventListener('click',()=>{ oh247.checked=!oh247.checked; oh247.dispatchEvent(new Event('change')); });
+
+        function rowEnable(row,on){const from=row.querySelector('.oh-from'),to=row.querySelector('.oh-to'),open=row.querySelector('.oh-open'); const lock=oh247.checked; open.disabled=lock; from.disabled=lock||!on; to.disabled=lock||!on;}
+        function serOH(){const obj={is247:oh247.checked,days:{}}; ohEditor.querySelectorAll('.oh-row').forEach(r=>{const k=r.dataset.key; const open=r.querySelector('.oh-open').checked; const from=r.querySelector('.oh-from').value||null; const to=r.querySelector('.oh-to').value||null; obj.days[k]={open,from,to};}); OpeningHours.value=JSON.stringify(obj);}
+
+        function preload(raw){if(!raw)return; let data=null; try{data=JSON.parse(raw.replaceAll('&quot;','"'))}catch{return}
+          oh247.checked=!!data.is247;
+          ohEditor.querySelectorAll('.oh-row').forEach(r=>{const k=r.dataset.key; const d=(data.days||{})[k]||{}; const open=!!d.open; r.querySelector('.oh-open').checked=open; if(d.from) r.querySelector('.oh-from').value=d.from; if(d.to) r.querySelector('.oh-to').value=d.to; rowEnable(r,open);});
+          if(oh247.checked){ ohEditor.querySelectorAll('.oh-open,.oh-from,.oh-to').forEach(el=>el.disabled=true); }
+          serOH();
+        }
+        preload('@(Model.OpeningHours ?? "{}")');
+
+        ohEditor.addEventListener('change',e=>{
+          if(e.target.classList.contains('oh-open')){ const row=e.target.closest('.oh-row'); rowEnable(row,e.target.checked); serOH(); updateSubmitState(); }
+          else if(e.target.matches('input[type="time"]')){ serOH(); updateSubmitState(); }
+        });
+        ohEditor.addEventListener('focusin',e=>{
+          if(e.target.matches('input[type="time"]')){ const row=e.target.closest('.oh-row'); const open=row.querySelector('.oh-open'); if(!open.checked && !oh247.checked){ open.checked=true; rowEnable(row,true); serOH(); updateSubmitState(); } }
+        });
+        oh247.addEventListener('change',()=>{ const lock=oh247.checked; ohEditor.querySelectorAll('.oh-row').forEach(row=>{const open=row.querySelector('.oh-open'); if(lock){ open.disabled=true; row.querySelectorAll('input[type="time"]').forEach(t=>t.disabled=true); } else { open.disabled=false; rowEnable(row, open.checked); }}); serOH(); updateSubmitState(); });
+
+        function validateOpeningHours(){
+            if(oh247.checked) return { ok:true, errs:[] };
+            const rows = Array.from(document.querySelectorAll('#oh-editor .oh-row'));
+            const errs=[];
+            let anyOpen=false;
+            for (const r of rows){
+                const open = r.querySelector('.oh-open').checked;
+                const from = r.querySelector('.oh-from').value;
+                const to   = r.querySelector('.oh-to').value;
+                if (!open) continue;
+                anyOpen = true;
+                if (!from || !to){
+                    errs.push('Маркиран е „отворено“, но липсват часове.');
+                    continue;
+                }
+                const sameDayOk = from < to;
+                const overnightOk = from >= to;
+                if (!(sameDayOk || overnightOk)){
+                    errs.push('Невалиден диапазон на часовете.');
+                }
+            }
+            if (!anyOpen){
+                errs.push('Не е посочен нито един „отворен“ ден.');
+            }
+            return { ok: errs.length===0, errs };
+        }
+
+        function hasOpenWithMissingTimes(){
+            if(oh247.checked) return false;
+            const rows = Array.from(document.querySelectorAll('#oh-editor .oh-row'));
+            for (const r of rows){
+                const open = r.querySelector('.oh-open').checked;
+                if (!open) continue;
+                const from = r.querySelector('.oh-from').value;
+                const to   = r.querySelector('.oh-to').value;
+                const sameDayOk = from < to;
+                const overnightOk = from >= to;
+                if (!from || !to || !(sameDayOk || overnightOk)) return true;
+            }
+            return false;
+        }
+
+        function updateSubmitState(){
+            if(!btnSubmit) return;
+            btnSubmit.disabled = false;
+            btnSubmit.title = '';
+            if (HAS_PENDING){
+                btnSubmit.disabled = true;
+                btnSubmit.title = 'Имате чакаща заявка за тази станция.';
+                return;
+            }
+            if (hasOpenWithMissingTimes()){
+                btnSubmit.disabled = true;
+                btnSubmit.title = 'Попълнете валидни часове за дните, които са „Отворено“, или изберете 24/7.';
+                return;
+            }
+        }
+        updateSubmitState();
+
+        /* ---------- Map (оставена твоята логика) ---------- */
+        let map,marker,geocoder;
+        function toC(p){const lat=typeof p.lat==='function'?p.lat():p.lat; const lng=typeof p.lng==='function'?p.lng():p.lng; return {lat:Number(lat),lng:Number(lng)}}
+        function setH(c){Lat.value=c.lat; Lng.value=c.lng}
+        function place(p){const c=toC(p); if(!marker) marker=new google.maps.Marker({position:c,map}); else marker.setPosition(c); setH(c); rev(c);}
+        function rev(c){if(!geocoder) geocoder=new google.maps.Geocoder(); geocoder.geocode({location:c},(res,st)=>{if(st==='OK'&&res?.length){const r=res.find(x=>x.types?.includes('street_address'))||res[0]; Address.value=r.formatted_address||'';}})}
+        function initCSMap(){const el=document.getElementById('cs-map'); const lat=parseFloat('@latStr'),lng=parseFloat('@lngStr'); const has=!isNaN(lat)&&!isNaN(lng); map=new google.maps.Map(el,{center:has?{lat,lng}:{lat:42.7339,lng:25.4858},zoom:has?15:7,mapTypeControl:false,streetViewControl:false,fullscreenControl:true}); geocoder=new google.maps.Geocoder(); if(has) place({lat,lng}); map.addListener('click',e=>place(e.latLng)); document.getElementById('btn-mypos').addEventListener('click',()=>{ if(!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(p=>{const loc={lat:p.coords.latitude,lng:p.coords.longitude}; place(loc); map.panTo(loc); map.setZoom(15);});}); }
+        window.initCSMap=initCSMap;
+
+        /* ---------- Photo preview ---------- */
+        document.querySelector('input[name="photo"]')?.addEventListener('change', (e) => {
+            const holder = document.getElementById('photo-preview');
+            holder.innerHTML = '';
+            const f = e.target.files?.[0];
+            if (!f || !f.type.startsWith('image/')) { holder.style.display='none'; return; }
+            const url = URL.createObjectURL(f);
+            holder.style.display='block';
+            holder.innerHTML = `<img src="${url}" alt="${f.name}" />`;
+        });
+
+        /* ---------- Submit-валидатор ---------- */
+        (function attachSubmitGuard(){
+            const form = document.querySelector('form');
+            if (!form) return;
+
+            const SNAPSHOT = {
+                name: '@(Model.Name ?? "")',
+                address: '@(Model.Address ?? "")',
+                lat: +('@latStr' ?? '0'),
+                lng: +('@lngStr' ?? '0'),
+                desc: '@(Model.Description ?? "")',
+                conns: '@((Model.ConnectorTypesCsv ?? "").Replace(" ", ""))',
+                oh: '@(Model.OpeningHours ?? "{}")'
+            };
+            function norm(s){return (s||'').trim();}
+            function csv(s){return norm(s).replaceAll(' ','');}
+            const nearly=(a,b,eps=1e-6)=>Math.abs((a||0)-(b||0))<eps;
+
+            form.addEventListener('submit', (ev) => {
+                if (HAS_PENDING){
+                    ev.preventDefault();
+                    toast('info','Имате чакаща заявка','Изчакайте одобрение/отхвърляне преди нова промяна.');
+                    return;
+                }
+                serOH(); buildConn();
+                const latVal = +Lat.value || 0, lngVal = +Lng.value || 0;
+                if(!latVal || !lngVal){
+                    ev.preventDefault();
+                    toast('error','Липсва местоположение','Избери местоположение на картата.');
+                    return;
+                }
+                const vh = validateOpeningHours();
+                if(!vh.ok){
+                    ev.preventDefault();
+                    toast('warn','Невалидно работно време', vh.errs.join('<br>'));
+                    return;
+                }
+                const now = {
+                    name: norm(document.querySelector('[name="Name"]').value),
+                    address: norm(Address.value),
+                    lat: latVal, lng: lngVal,
+                    desc: norm(document.querySelector('[name="Description"]').value),
+                    conns: csv(ConnectorTypesCsv.value),
+                    oh: norm(OpeningHours.value),
+                    photo: (document.querySelector('input[name="photo"]')?.files?.length||0)>0
+                };
+                const noChanges =
+                    norm(now.name)===norm(SNAPSHOT.name) &&
+                    norm(now.address)===norm(SNAPSHOT.address) &&
+                    norm(now.desc)===norm(SNAPSHOT.desc) &&
+                    csv(now.conns)===csv(SNAPSHOT.conns) &&
+                    norm(now.oh)===norm(SNAPSHOT.oh) &&
+                    nearly(now.lat,SNAPSHOT.lat) &&
+                    nearly(now.lng,SNAPSHOT.lng) &&
+                    !now.photo;
+                if(noChanges){
+                    ev.preventDefault();
+                    toast('info','Няма промени','Не сте променили нищо за изпращане.');
+                    return;
+                }
+                toast('success','Изпращане...','Заявката се изпраща за одобрение.');
+            });
+        })();
+    </script>
+
+    <script src="https://maps.googleapis.com/maps/api/js?key=@GoogleMaps.Value.ApiKey&v=weekly&language=bg&region=BG&callback=initCSMap" async defer></script>
+
+    @* Показване на TempData като тост ако контролерът върне инфо *@
+    @if (TempData["Info"] != null)
+    {
+        <script> toast('info','Информация','@TempData["Info"]'); </script>
     }
 }

@@ -39,8 +39,24 @@ public class AdminStationRequestsController : Controller
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (item == null) return NotFound();
+
+        // Добавяме текущата станция за сравнение при Update/Delete
+        if (item.ChargingStationId.HasValue &&
+            (item.Action == StationRequestAction.Update || item.Action == StationRequestAction.Delete))
+        {
+            var current = await _db.ChargingStations
+                .FirstOrDefaultAsync(s => s.Id == item.ChargingStationId.Value);
+
+            ViewBag.CurrentStation = current; // <- изгледът го очаква с това име
+        }
+        else
+        {
+            ViewBag.CurrentStation = null;
+        }
+
         return View(item);
     }
+
 
     [AllowAnonymous]
     public async Task<IActionResult> Photo(int photoId)

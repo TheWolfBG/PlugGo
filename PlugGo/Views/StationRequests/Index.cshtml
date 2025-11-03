@@ -1,4 +1,6 @@
 ﻿@model IEnumerable<PlugGo.Models.StationRequest>
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+
 @{
     ViewData["Title"] = "Моите заявки за станции";
 }
@@ -81,4 +83,26 @@
 
 @section Styles {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+}
+
+@section Scripts {
+    <script>
+        // Маркираме финализираните заявки като "видени" след като страницата е рендерирана
+        (async () => {
+            try {
+                const token = '@Antiforgery.GetTokens(Context).RequestToken';
+                const resp = await fetch('@Url.Action("MarkSeen", "StationRequests")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+                    },
+                    body: '__RequestVerificationToken=' + encodeURIComponent(token)
+                });
+                if (resp.ok) {
+                    const badge = document.querySelector('.nav-badge');
+                    if (badge) badge.remove();
+                }
+            } catch (e) { /* тихо игнориране */ }
+        })();
+    </script>
 }

@@ -2,19 +2,22 @@
     Layout = "_Layout";
     ViewData["Title"] = "Достъп отказан";
 
-    ViewBag.NoSurface = true;   
-    ViewBag.BodyClass = "ad-page"; 
+    // казва на лейаута да не рисува допълнителен surface, ако ползваш такъв флаг
+    ViewBag.NoSurface = true;
+    ViewBag.BodyClass = "ad-page";
 }
-
 @section Styles {
-    <link rel="stylesheet" href="~/css/accessdenied.css" />
+    <link rel="stylesheet" href="~/css/accessdenied.css" asp-append-version="true" />
 }
 
 <div class="ad-wrap">
-    <div class="ad-grid"></div>
+    <!-- интерактивен фон -->
+    <canvas id="ad-canvas" aria-hidden="true"></canvas>
+    <div class="ad-grid" aria-hidden="true"></div>
 
+    <!-- съдържание -->
     <div class="ad-card">
-        <div class="ad-hero">
+        <div class="ad-hero" aria-hidden="true">
             <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
                 <defs>
                     <linearGradient id="adg" x1="0" x2="1">
@@ -37,9 +40,9 @@
         </p>
 
         <div class="ad-actions">
-            <a asp-controller="Home" asp-action="Index" class="btn-neo">🏠 Към началото</a>
-            <a asp-controller="Account" asp-action="Login" class="btn-ghost">🔑 Влез с друг акаунт</a>
-            <a asp-controller="Home" asp-action="Privacy" class="btn-ghost">📬 Контакт</a>
+            <a asp-controller="Home" asp-action="Index" class="ad-btn ad-btn-primary">🏠 Към началото</a>
+            <a asp-controller="Account" asp-action="Login" class="ad-btn ad-btn-ghost">🔑 Влез с друг акаунт</a>
+            <a asp-controller="Home" asp-action="Privacy" class="ad-btn ad-btn-ghost">📬 Контакт</a>
         </div>
 
         <div class="ad-footer-tip">
@@ -50,9 +53,59 @@
 
 @section Scripts {
     <script>
+        /* ===== Canvas частици (леко, не товари) ===== */
+        (function(){
+          const c = document.getElementById('ad-canvas'); if(!c) return;
+          const ctx = c.getContext('2d');
+          let w=0, h=0, dots=[], mouse={x:0,y:0,active:false};
+          const COUNT = 70;
+
+          function resize(){
+            const rect = c.parentElement.getBoundingClientRect();
+            w = c.width  = rect.width  | 0;
+            h = c.height = rect.height | 0;
+            dots = Array.from({length:COUNT},()=>({
+              x: Math.random()*w, y: Math.random()*h,
+              vx:(Math.random()-0.5)*0.3, vy:(Math.random()-0.5)*0.3,
+              r: Math.random()*1.8+0.4
+            }));
+          }
+
+          function step(){
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = 'rgba(255,255,255,.9)';
+            for(const p of dots){
+              p.x += p.vx; p.y += p.vy;
+              if(p.x<0||p.x>w) p.vx*=-1; if(p.y<0||p.y>h) p.vy*=-1;
+              // лека реакция към мишката
+              if(mouse.active){
+                const dx=p.x-mouse.x, dy=p.y-mouse.y, d=Math.hypot(dx,dy);
+                if(d<90){ p.vx += dx/d*0.02; p.vy += dy/d*0.02; }
+              }
+              ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+            }
+            // линийки
+            ctx.strokeStyle='rgba(0,224,255,.15)';
+            ctx.lineWidth=1;
+            for(let i=0;i<dots.length;i++){
+              for(let j=i+1;j<dots.length;j++){
+                const a=dots[i], b=dots[j], d2=(a.x-b.x)**2+(a.y-b.y)**2;
+                if(d2<90*90){ ctx.globalAlpha = 1 - d2/(90*90); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+              }
+            }
+            ctx.globalAlpha=1;
+            requestAnimationFrame(step);
+          }
+
+          resize(); step();
+          window.addEventListener('resize', resize);
+          c.addEventListener('mousemove', e=>{ const r=c.getBoundingClientRect(); mouse.x=e.clientX-r.left; mouse.y=e.clientY-r.top; mouse.active=true; });
+          c.addEventListener('mouseleave', ()=>mouse.active=false);
+        })();
+
+        /* скрий футъра само на тази страница, без да променяме глобални стилове */
         document.addEventListener("DOMContentLoaded", () => {
-            const footer = document.querySelector("footer");
-            if (footer) footer.style.display = "none";
+          const footer = document.querySelector("footer"); if (footer) footer.style.display = "none";
         });
     </script>
 }

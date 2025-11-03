@@ -1,12 +1,32 @@
-﻿@* Views/Shared/_TopNav.cshtml *@
+﻿@* ===== Views/Shared/_TopNav.cshtml ===== *@
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject PlugGo.Data.ApplicationDbContext Db
+@inject UserManager<IdentityUser> UM
+
 @{
     var isAuth = User?.Identity?.IsAuthenticated ?? false;
     var userName = isAuth ? (User.Identity.Name ?? "Профил") : null;
+
+    int unseenCount = 0;
+    if (isAuth)
+    {
+        var uid = UM.GetUserId(User);
+        if (!string.IsNullOrEmpty(uid))
+        {
+            unseenCount = await Db.StationRequests
+                .Where(r => r.UserId == uid
+                            && r.Status != PlugGo.Models.StationRequestStatus.Pending
+                            && !r.SeenByUser)
+                .CountAsync();
+        }
+    }
 }
 
 <header class="pg-nav-wrap">
     <nav class="pg-nav">
         <div class="pg-nav__inner container">
+
             <div class="pg-nav__left">
                 <a class="pg-brand" asp-controller="Home" asp-action="Index">
                     <span class="pg-brand__dot"></span>
@@ -16,7 +36,45 @@
                 <ul class="pg-links">
                     <li><a class="pg-link" asp-controller="Home" asp-action="Index" data-path="/">Начало</a></li>
                     <li><a class="pg-link" asp-controller="Map" asp-action="Index" data-path="/Map">Карта</a></li>
-                    <li><a class="pg-link" asp-controller="Data" asp-action="Index" data-path="/Data">Данни</a></li>
+
+                    @* === Dropdown "Данни" === *@
+                    <li class="dropdown">
+                        <a class="pg-link pg-dd-toggle dropdown-toggle" href="#" role="button"
+                           data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            Данни
+                        </a>
+
+                        <div class="dropdown-menu dropdown-menu-dark pg-dd-menu">
+                            <a class="dropdown-item" asp-controller="ChargingStations" asp-action="Index">
+                                <i class="bi bi-ev-front"></i> Станции
+                            </a>
+                            <a class="dropdown-item" asp-controller="Connectors" asp-action="Index">
+                                <i class="bi bi-plug"></i> Конектори
+                            </a>
+                            <a class="dropdown-item" asp-controller="Reservations" asp-action="Index">
+                                <i class="bi bi-calendar-check"></i> Резервации
+                            </a>
+
+                            <a class="dropdown-item d-flex align-items-center justify-content-between"
+                               asp-controller="StationRequests" asp-action="Index">
+                                <span class="d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-inbox"></i> Заявки за станции
+                                </span>
+
+                                @* Ако има нови отговори – покажи червен бадж *@
+                                @if (isAuth && unseenCount > 0)
+                                {
+                                    <span class="nav-badge">@unseenCount</span>
+                                }
+                            </a>
+
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item" asp-controller="Profiles" asp-action="Index">
+                                <i class="bi bi-person-badge"></i> Профили
+                            </a>
+                        </div>
+                    </li>
+
                     <li class="pg-sep"></li>
                     <li><a class="pg-pill" asp-controller="Map" asp-action="Index">Намери станция</a></li>
                     <li><a class="pg-pill pg-pill--accent" asp-controller="Reservations" asp-action="Index">Резервирай</a></li>
@@ -33,7 +91,8 @@
                             <div class="dropdown-menu dropdown-menu-right pg-dd">
                                 <a class="dropdown-item" asp-controller="Admin" asp-action="Index">Админ меню</a>
                                 <div class="dropdown-divider"></div>
-                                <form asp-area="" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home")" method="post">
+                                <form asp-area="" asp-page="/Account/Logout"
+                                      asp-route-returnUrl="@Url.Action("Index", "Home")" method="post">
                                     <button type="submit" class="dropdown-item text-danger">Изход</button>
                                 </form>
                             </div>
@@ -45,6 +104,35 @@
                     <a class="pg-link" asp-area="Identity" asp-page="/Account/Login">Вход</a>
                 }
             </div>
+
         </div>
     </nav>
 </header>
+
+<style>
+    .nav-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 22px;
+        height: 22px;
+        padding: 0 6px;
+        background: #ef4444;
+        color: #fff;
+        font-weight: 700;
+        font-size: .8rem;
+        border-radius: 999px;
+        line-height: 1;
+        box-shadow: 0 0 0 2px rgba(0,0,0,.15) inset;
+    }
+</style>
+
+<script>
+    (function(){
+        const path = location.pathname.toLowerCase();
+        document.querySelectorAll('.pg-link[data-path]').forEach(a=>{
+            const p=(a.getAttribute('data-path')||'').toLowerCase();
+            if(p && (path===p || (p!=='/' && path.startsWith(p)))) a.classList.add('is-active');
+        });
+    })();
+</script>
