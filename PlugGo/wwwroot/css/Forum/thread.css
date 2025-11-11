@@ -1,0 +1,455 @@
+﻿:root {
+    --bg: #0c1420;
+    --panel: #0f1b2b;
+    --panel2: #142235;
+    --text: #d6e2f1;
+    --muted: #8ea4bf;
+    --line: rgba(255,255,255,.06);
+    --accent: #2fe4c9;
+    --accent2: #59a9ff;
+    --danger: #ef4444;
+    --pending: #ffd980;
+    --locked: #a8b3c2
+}
+
+body {
+    background: var(--bg)
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 20px;
+    color: var(--text)
+}
+
+.thread-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 8px
+}
+
+.thread-title {
+    margin: 0;
+    font-weight: 900;
+    letter-spacing: .4px;
+    background: linear-gradient(90deg,#9be7ff,#b6ffd7);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent
+}
+
+.thread-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--muted)
+}
+
+    .thread-meta .dot {
+        opacity: .5
+    }
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    font-size: .85rem
+}
+
+.chip--pending {
+    background: var(--pending);
+    color: #3a2d00;
+    border-color: rgba(0,0,0,.1)
+}
+
+.chip--locked {
+    background: var(--locked);
+    color: #13202e;
+    border-color: rgba(0,0,0,.1)
+}
+
+.thread-mod {
+    display: flex;
+    gap: 8px;
+    align-items: center
+}
+
+.pg-btn {
+    background: linear-gradient(90deg,var(--accent),var(--accent2));
+    font-weight: 800;
+    color: #071c24;
+    border: 0;
+    border-radius: 12px;
+    padding: 10px 14px;
+    cursor: pointer
+}
+
+    .pg-btn.small {
+        padding: 7px 10px;
+        border-radius: 10px;
+        font-size: .92rem
+    }
+
+    .pg-btn.pg-ghost {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid var(--line)
+    }
+
+    .pg-btn.danger {
+        background: var(--danger);
+        color: #fff
+    }
+
+.thread-body {
+    position: relative;
+    overflow: auto;
+    scroll-behavior: smooth;
+    padding: 6px 0;
+    height: calc(100vh - 190px)
+}
+
+    .thread-body::-webkit-scrollbar {
+        width: 10px
+    }
+
+    .thread-body::-webkit-scrollbar-thumb {
+        background: #25364f;
+        border-radius: 10px
+    }
+
+.msg {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    margin: 10px 0;
+    padding: 8px 10px
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel2);
+    color: #b6d8ff
+}
+
+.bubble {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.35)
+}
+
+    .bubble.is-editing {
+        outline: 2px solid rgba(95,222,205,.5)
+    }
+
+.row-1 {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px
+}
+
+.author {
+    font-weight: 700
+}
+
+.time {
+    color: var(--muted);
+    font-size: .9rem
+}
+
+    .time .edited {
+        opacity: .85;
+        margin-left: 6px;
+        font-style: italic
+    }
+
+.menu {
+    position: relative
+}
+
+.menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    line-height: 1;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    cursor: pointer
+}
+
+    .menu-btn:hover {
+        color: var(--text);
+        background: var(--panel2)
+    }
+
+.menu .list {
+    position: absolute;
+    right: 0;
+    top: 32px;
+    min-width: 180px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 14px 30px rgba(0,0,0,.45);
+    z-index: 3000;
+    padding: 6px
+}
+
+.menu .item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--text);
+    cursor: pointer
+}
+
+    .menu .item:hover {
+        background: var(--panel2)
+    }
+
+    .menu .item.danger {
+        color: #ffd8d8
+    }
+
+        .menu .item.danger:hover {
+            background: #3b0f14
+        }
+
+.content {
+    white-space: pre-wrap;
+    line-height: 1.45
+}
+
+.attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px
+}
+
+    .attachments img {
+        max-width: 260px;
+        max-height: 160px;
+        border-radius: 10px;
+        border: 1px solid var(--line)
+    }
+
+    .attachments a {
+        color: #9bd0ff;
+        text-decoration: none;
+        border-bottom: 1px dashed rgba(155,208,255,.5)
+    }
+
+        .attachments a:hover {
+            color: #c6e6ff
+        }
+
+/* COMPOSER */
+.composer {
+    position: sticky;
+    bottom: 10px;
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 10px 12px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.35)
+}
+
+    .composer.disabled {
+        opacity: .7;
+        text-align: center
+    }
+
+.btn-attach {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--panel2);
+    color: var(--text);
+    cursor: pointer
+}
+
+/* ВАЖНО: по-голямо поле, без бял контур, кликаема зона */
+.composer-field {
+    position: relative;
+    width: 100%;
+    background: transparent;
+    border-radius: 12px;
+}
+
+    .composer-field:focus-within {
+        box-shadow: 0 0 0 3px rgba(89,169,255,.18);
+    }
+
+    .composer-field textarea {
+        width: 100%;
+        min-height: 56px; /* по-голямо поле */
+        max-height: 220px;
+        border: 0;
+        outline: none !important;
+        background: transparent;
+        color: var(--text);
+        resize: none;
+        overflow: auto;
+        padding: 10px 44px 28px 4px; /* място за брояча вдясно */
+        font: inherit;
+    }
+
+        .composer-field textarea::placeholder {
+            color: var(--muted)
+        }
+
+#msgInput:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.counter {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    font-size: .8rem;
+    color: var(--muted);
+    background: rgba(10,16,30,.35);
+    padding: 2px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    pointer-events: none; /* да не „краде“ клик */
+}
+
+    .counter.near {
+        color: #ffd980
+    }
+
+    .counter.over {
+        color: #ffb3b3
+    }
+
+.btn-send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: 0;
+    cursor: pointer;
+    background: linear-gradient(90deg,var(--accent),var(--accent2));
+    color: #071a22;
+    font-weight: 800
+}
+
+    .btn-send:hover {
+        transform: translateY(-1px)
+    }
+
+.btn-cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: #ffd0d0
+}
+
+.composer.editing .btn-send {
+    box-shadow: 0 0 0 4px rgba(95,222,205,.15)
+}
+
+/* OP панел */
+.op-panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.35);
+    margin: 10px 0 12px;
+}
+
+.op-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.op-head-left {
+    min-width: 0
+}
+
+.op-label {
+    font-weight: 800;
+    color: var(--muted);
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    font-size: .82rem
+}
+
+.op-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    margin-top: 6px
+}
+
+    .op-meta .sep {
+        opacity: .5
+    }
+
+.op-stats {
+    color: var(--muted);
+    white-space: nowrap
+}
+
+    .op-stats .stat strong {
+        color: var(--text)
+    }
+
+    .op-stats .sep {
+        opacity: .5;
+        margin: 0 6px
+    }
+
+.op-body {
+    padding: 16px;
+    line-height: 1.55
+}
+
+    .op-body .muted {
+        color: var(--muted)
+    }

@@ -1,0 +1,220 @@
+﻿@model PlugGo.Controllers.ForumController.CreateTopicVm
+@{
+    ViewData["Title"] = "Нова тема";
+    // Пътят към CSS файла:
+    var forumCss = Url.Content("~/css/Forum/forum-create.css");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="@forumCss" asp-append-version="true" />
+}
+
+<div class="forum-create">
+    <div class="pg-card pg-elevate">
+        <div class="pg-card-header">
+            <div class="pg-card-title">
+                <span class="pg-kicker">Форум • Заявка за тема</span>
+                <h1>Нова тема</h1>
+            </div>
+
+            <div class="pg-actions">
+                <button type="button" class="pg-btn ghost" id="btnClearDraft" title="Изтрий черновата">
+                    <span class="ri ri-eraser-line" aria-hidden="true"></span>
+                    Изтрий черновата
+                </button>
+            </div>
+        </div>
+
+        <form asp-action="Create" method="post" id="topicForm" novalidate>
+            <div asp-validation-summary="ModelOnly" class="pg-validation-summary"></div>
+
+            <div class="pg-form-grid">
+                <!-- Колона: Формуляр -->
+                <div class="pg-form-col">
+                    <div class="pg-field">
+                        <label for="Title">Заглавие</label>
+                        <div class="pg-input-wrap">
+                            <input asp-for="Title"
+                                   id="Title"
+                                   maxlength="160"
+                                   required
+                                   placeholder="Кратко и ясно заглавие (до 160 символа)"
+                                   autocomplete="off"
+                                   data-counter="counter-title" />
+                            <span class="pg-counter" id="counter-title">0 / 160</span>
+                        </div>
+                        <span class="text-danger" asp-validation-for="Title"></span>
+                    </div>
+
+                    <div class="pg-field">
+                        <label for="Body">Първи въпрос/описание</label>
+                        <div class="pg-input-wrap">
+                            <textarea asp-for="Body"
+                                      id="Body"
+                                      rows="8"
+                                      maxlength="8000"
+                                      required
+                                      placeholder="Опишете проблема, идеята или въпроса си…"
+                                      data-counter="counter-body"></textarea>
+                            <span class="pg-counter" id="counter-body">0 / 8000</span>
+                        </div>
+                        <span class="text-danger" asp-validation-for="Body"></span>
+                        <div class="pg-hint">
+                            Съвет: бъдете конкретни, добавете стъпки за възпроизвеждане, снимки/линкове (ако има).
+                        </div>
+                    </div>
+
+                    <div class="pg-submit-row">
+                        <button class="pg-btn primary" type="submit" id="btnSubmit" disabled>
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span class="label">Изпрати за одобрение</span>
+                        </button>
+                        <span class="pg-muted">Админът ще прегледа заявката преди публикуване.</span>
+                    </div>
+                </div>
+
+                <!-- Колона: Преглед -->
+                <aside class="pg-preview-col">
+                    <div class="pg-preview-card">
+                        <div class="pg-preview-head">
+                            <h3>Преглед</h3>
+                            <span class="pg-badge">Чернова</span>
+                        </div>
+                        <div class="pg-preview-body">
+                            <h4 id="previewTitle" class="muted">Заглавието ще се появи тук…</h4>
+                            <p id="previewBody" class="muted">
+                                Първият ви въпрос/описание ще се визуализира тук като откъс от бъдещата тема.
+                            </p>
+                        </div>
+                        <div class="pg-preview-foot">
+                            <div class="pg-meta">
+                                <span class="dot"></span> Ще бъде видимо след одобрение
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </form>
+    </div>
+
+    <!-- Toast -->
+    <div class="pg-toast" id="pgToast" role="status" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const $ = (q) => document.querySelector(q);
+            const $$ = (q) => Array.from(document.querySelectorAll(q));
+
+            const form = $('#topicForm');
+            const title = $('#Title');
+            const body = $('#Body');
+            const btnSubmit = $('#btnSubmit');
+            const btnClearDraft = $('#btnClearDraft');
+
+            const previewTitle = $('#previewTitle');
+            const previewBody = $('#previewBody');
+
+            const toast = $('#pgToast');
+
+            const MAX_TITLE = parseInt(title.getAttribute('maxlength') || '160', 10);
+            const MAX_BODY = parseInt(body.getAttribute('maxlength') || '8000', 10);
+
+            const counters = {
+                title: $('#counter-title'),
+                body: $('#counter-body')
+            };
+
+            // --- Helpers ---
+            function setCounter(el, max, target) {
+                const len = (el.value || '').length;
+                target.textContent = `${len} / ${max}`;
+                target.classList.toggle('near-limit', max - len <= 15);
+                target.classList.toggle('over-limit', len > max);
+            }
+
+            function showToast(text) {
+                toast.textContent = text;
+                toast.classList.add('show');
+                window.setTimeout(() => toast.classList.remove('show'), 2200);
+            }
+
+            function updateSubmitState() {
+                const valid = title.value.trim().length >= 3 &&
+                              body.value.trim().length >= 10 &&
+                              title.value.length <= MAX_TITLE &&
+                              body.value.length <= MAX_BODY;
+                btnSubmit.disabled = !valid;
+            }
+
+            function updatePreview() {
+                const t = title.value.trim();
+                const b = body.value.trim();
+
+                previewTitle.textContent = t || 'Заглавието ще се появи тук…';
+                previewTitle.classList.toggle('muted', !t);
+
+                // кратък откъс
+                const excerpt = b.length > 260 ? (b.substring(0, 257) + '…') : b;
+                previewBody.textContent = excerpt || 'Първият ви въпрос/описание ще се визуализира тук като откъс от бъдещата тема.';
+                previewBody.classList.toggle('muted', !b);
+            }
+
+            // --- Autosave Draft (localStorage) ---
+            const LS_KEY = 'pluggo.forum.create.draft';
+            function saveDraft() {
+                const payload = { title: title.value, body: body.value, ts: new Date().toISOString() };
+                localStorage.setItem(LS_KEY, JSON.stringify(payload));
+            }
+            function loadDraft() {
+                try {
+                    const raw = localStorage.getItem(LS_KEY);
+                    if (!raw) return;
+                    const draft = JSON.parse(raw);
+                    if (draft?.title) title.value = draft.title;
+                    if (draft?.body) body.value = draft.body;
+                } catch (e) { /* ignore */ }
+            }
+            function clearDraft() {
+                localStorage.removeItem(LS_KEY);
+                title.value = '';
+                body.value = '';
+                onInput();
+                showToast('Черновата е изтрита.');
+            }
+
+            // --- Events ---
+            function onInput() {
+                setCounter(title, MAX_TITLE, counters.title);
+                setCounter(body, MAX_BODY, counters.body);
+                updatePreview();
+                updateSubmitState();
+                saveDraft();
+            }
+
+            ['input', 'change'].forEach(evt => {
+                title.addEventListener(evt, onInput);
+                body.addEventListener(evt, onInput);
+            });
+
+            btnClearDraft.addEventListener('click', clearDraft);
+
+            form.addEventListener('submit', function () {
+                btnSubmit.classList.add('loading');
+                // изчистваме черновата при успешно изпращане (на сървъра валидирате окончателно)
+                try { localStorage.removeItem(LS_KEY); } catch (e) { }
+            });
+
+            // --- Init ---
+            loadDraft();
+            onInput();
+        })();
+    </script>
+
+    <!-- Вграден минимален icon font за 2-3 иконки (симулирани класове) -->
+    <style>
+        .ri { display:inline-block; width:1em; height:1em; vertical-align:-0.125em; }
+        .ri-eraser-line::before { content:"🧽"; }
+    </style>
+}

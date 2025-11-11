@@ -1,0 +1,210 @@
+﻿@using PlugGo.Infrastructure.Auth
+@model PlugGo.Models.Forum.ForumTopic
+
+@{
+    ViewData["Title"] = Model.Title;
+
+    var canWrite = Model.IsApproved && !Model.IsLocked && User.Identity!.IsAuthenticated;
+    var canModerate = User.IsInRole("Admin") || User.IsInRole("ForumModerator");
+
+    var body = (Model.Body ?? string.Empty).Trim();
+    int charCount = body.Length;
+    int wordCount = string.IsNullOrWhiteSpace(body)
+        ? 0
+        : System.Text.RegularExpressions.Regex.Matches(body, @"\b[^\s]+\b").Count;
+}
+
+<link rel="stylesheet" href="~/css/Forum/thread.css" asp-append-version="true" />
+
+<div class="container">
+    <!-- HEADER -->
+    <div class="thread-header">
+        <div>
+            <h1 class="thread-title">@Model.Title</h1>
+            <div class="thread-meta">
+                <span>@Model.AuthorDisplayName</span>
+                <span class="dot">•</span>
+                <span>
+                    <time datetime="@Model.CreatedUtc.ToString("o")">
+                        @Model.CreatedUtc.ToLocalTime().ToString("g")
+                    </time>
+                </span>
+
+                @if (!Model.IsApproved)
+                {
+                    <span class="chip chip--pending" title="Ще стане публично след преглед">Чака одобрение</span>
+                }
+                @if (Model.IsLocked)
+                {
+                    <span class="chip chip--locked">Заключена</span>
+                }
+            </div>
+        </div>
+
+        @if (canModerate)
+        {
+            <div class="thread-mod">
+                @if (!Model.IsApproved)
+                {
+                    <form asp-controller="ForumMod" asp-action="Approve" method="post">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button class="pg-btn small" type="submit">Одобри</button>
+                    </form>
+                }
+                <form asp-controller="ForumMod" asp-action="ToggleLock" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button class="pg-btn pg-ghost small" data-lock-toggle
+                            data-locked="@(Model.IsLocked.ToString().ToLower())" type="submit">
+                        @(Model.IsLocked ? "Отключи" : "Заключи")
+                    </button>
+                </form>
+                <form asp-controller="ForumMod" asp-action="DeleteTopic" method="post"
+                      onsubmit="return confirm('Сигурни ли сте, че искате да изтриете темата?');">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button class="pg-btn danger small" data-delete-topic type="submit">Изтрий тема</button>
+                </form>
+            </div>
+        }
+    </div>
+
+    <!-- OP PANEL -->
+    <section class="op-panel" aria-labelledby="opLabel">
+        <div class="op-head">
+            <div class="op-head-left">
+                <div id="opLabel" class="op-label">Първо съобщение</div>
+                <div class="op-meta">
+                    <span class="op-author">@Model.AuthorDisplayName</span>
+                    <span class="sep">•</span>
+                    <time datetime="@Model.CreatedUtc.ToString("o")">
+                        @Model.CreatedUtc.ToLocalTime().ToString("f")
+                    </time>
+                </div>
+            </div>
+            <div class="op-stats">
+                <span class="stat"><strong>@charCount</strong> знака</span>
+                <span class="sep">·</span>
+                <span class="stat"><strong>@wordCount</strong> думи</span>
+            </div>
+        </div>
+
+        <article class="op-body">
+            @if (string.IsNullOrWhiteSpace(body))
+            {
+                <p class="muted">Няма въведено начално описание.</p>
+            }
+            else
+            {
+                @Html.Raw(Html.Encode(body).Replace("\n", "<br/>"))
+            }
+        </article>
+    </section>
+
+    <!-- MESSAGES -->
+    <div id="messages" class="thread-body" data-last="@Model.LastPostUtc?.Ticks"></div>
+
+    <!-- MESSAGE TEMPLATE -->
+    <template id="tpl-msg">
+        <div class="msg" data-id="">
+            <div class="avatar" aria-hidden="true">👤</div>
+            <div class="bubble">
+                <div class="row-1">
+                    <div class="author"></div>
+                    <div class="time"></div>
+                    <div class="menu">
+                        <button class="menu-btn" type="button" aria-haspopup="true" aria-expanded="false">⋯</button>
+                    </div>
+                </div>
+                <div class="content"></div>
+                <div class="attachments"></div>
+            </div>
+        </div>
+    </template>
+
+    <!-- COMPOSER -->
+    @if (canWrite)
+    {
+        <form id="composer" class="composer" enctype="multipart/form-data" autocomplete="off">
+            <label class="btn-attach" for="fileInput" title="Прикачи">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 15V7.5a5.5 5.5 0 0 0-11 0V17a3 3 0 0 0 6 0V8" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </label>
+            <input type="file" id="fileInput" name="files" multiple hidden />
+
+            <!-- ВАЖНО: цялата зона е кликаема -->
+            <div class="composer-field" data-focus-textarea>
+                <textarea id="msgInput" name="content" rows="2" maxlength="8000" placeholder="Пиши съобщение…"></textarea>
+                <div class="counter"><span id="msgCounter">0</span> / 8000</div>
+            </div>
+
+            <button type="button" id="editCancelBtn" class="btn-cancel" title="Откажи (Esc)" hidden>✕</button>
+            <button type="submit" id="sendBtn" class="btn-send" title="Изпрати/Запази">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 12h8M19 12l-14 7 3-7-3-7 14 7Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+        </form>
+    }
+    else
+    {
+        <div class="composer disabled">
+            @(!Model.IsApproved ? "Темата очаква одобрение от модератор."
+                    : Model.IsLocked ? "Темата е заключена."
+                    : "Влез в профила си, за да пишеш.")
+    </div>
+        }
+</div>
+
+@section Scripts {
+    <script>
+        // Данни за JS
+        window.forumTopicId = @Model.Id;
+        window.currentUserDisplayName = '@User.GetDisplayName()';
+        window.canModerate = @((User.IsInRole("Admin") || User.IsInRole("ForumModerator")).ToString().ToLower());
+
+        // 1) Фокус при клик където и да е в полето
+        (function () {
+            const wrap = document.querySelector('[data-focus-textarea]');
+            const ta = document.getElementById('msgInput');
+            if (!wrap || !ta) return;
+
+            wrap.addEventListener('mousedown', (e) => {
+                // ако не е клик върху бутон/линк – фокусирай textarea
+                const tag = (e.target.tagName || '').toLowerCase();
+                if (tag !== 'textarea' && tag !== 'button' && tag !== 'label' && tag !== 'svg' && tag !== 'path') {
+                    e.preventDefault(); // предотвратява "отмъкване" на фокуса
+                    ta.focus();
+                }
+            });
+        })();
+
+        // 2) Брояч на символи + авторазширяване
+        (function () {
+            const ta = document.getElementById('msgInput');
+            const c = document.getElementById('msgCounter');
+            if (!ta || !c) return;
+
+            const max = parseInt(ta.getAttribute('maxlength') || '8000', 10);
+
+            function autoResize() {
+                ta.style.height = '0px';
+                const h = Math.min(ta.scrollHeight, 220); // ограничение до 220px
+                ta.style.height = h + 'px';
+            }
+
+            function onInput() {
+                const len = (ta.value || '').length;
+                c.textContent = len;
+                const box = c.closest('.counter');
+                box.classList.toggle('near', max - len <= 15);
+                box.classList.toggle('over', len > max);
+                autoResize();
+            }
+
+            ta.addEventListener('input', onInput);
+            // първоначално
+            autoResize();
+            onInput();
+        })();
+    </script>
+
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.js" asp-append-version="true"></script>
+    <script src="~/js/forumHub.js" asp-append-version="true" defer></script>
+    <script src="~/js/forumThread.js" asp-append-version="true" defer></script>
+}

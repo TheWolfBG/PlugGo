@@ -1,8 +1,13 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿// ▼ Добавки за форума
+using Microsoft.AspNetCore.Http.Features;         // за лимити на upload (по избор)
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
+using PlugGo.Hubs;
+using PlugGo.Services.Forums;
 
 namespace PlugGo
+
 {
     // Опция за Google Maps ключа
     public class GoogleMapsOptions
@@ -68,6 +73,29 @@ namespace PlugGo
             builder.Services.Configure<GoogleMapsOptions>(
                 builder.Configuration.GetSection("GoogleMaps"));
 
+            // ============================
+            // ▶▶ ДОБАВКИ ЗА ФОРУМА
+            // ============================
+
+            // 1) Политика за модерация (ползваш вече наличните роли: Admin, ForumModerator)
+            builder.Services.AddAuthorization(options =>
+            {
+                options.AddPolicy("CanModerateForum",
+                    p => p.RequireRole("Admin", "ForumModerator"));
+            });
+
+            // 2) Регистрация на Forum Service (DI)
+            builder.Services.AddScoped<IForumService, ForumService>();
+
+            // 3) SignalR за чат-изираните теми
+            builder.Services.AddSignalR();
+
+            // 4) (По избор) лимит за качване на файлове в постовете (напр. 15 MB)
+            builder.Services.Configure<FormOptions>(o =>
+            {
+                o.MultipartBodyLengthLimit = 15 * 1024 * 1024; // 15 MB
+            });
+
             var app = builder.Build();
 
             // ============================
@@ -99,6 +127,9 @@ namespace PlugGo
                 pattern: "{controller=Home}/{action=Index}/{id?}");
 
             app.MapRazorPages();
+
+            // ▶ Map-ване на SignalR хъба за форума
+            app.MapHub<ForumHub>("/hubs/forum");
 
             // ============================
             // ROLE SEEDING (Admin)

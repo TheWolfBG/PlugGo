@@ -1,0 +1,26 @@
+﻿@model IEnumerable<PlugGo.Models.Forum.ForumTopic>
+@{
+	ViewData["Title"] = "Опашка за одобрение";
+}
+<div class="pg-container">
+	<h2>Чакащи теми</h2>
+	<div class="pg-topics">
+		@foreach (var t in Model)
+		{
+			<div class="pg-topic">
+				<div class="left"><div class="title">@t.Title</div><div class="meta">@t.AuthorDisplayName • @t.CreatedUtc.ToLocalTime().ToString("g")</div></div>
+				<div class="right">
+					<form asp-action="Approve" method="post"><input type="hidden" name="id" value="@t.Id" /><button class="pg-btn">Одобри</button></form>
+					<button class="pg-btn pg-ghost" onclick="lockTopic(@t.Id,true)">Заключи</button>
+					<button class="pg-btn danger" onclick="deleteTopic(@t.Id)">Изтрий</button>
+				</div>
+			</div>
+		}
+	</div>
+</div>
+@section Scripts {
+	<script>
+		async function lockTopic(id,lockIt){ await fetch('/ForumMod/Lock',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`id=${id}&lockIt=${lockIt}`}); location.reload(); }
+		async function deleteTopic(id){ await fetch('/ForumMod/DeleteTopic',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`id=${id}`}); location.reload(); }
+	</script>
+}
