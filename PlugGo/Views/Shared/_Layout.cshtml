@@ -7,6 +7,13 @@
     bool isHomeIndex = string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase)
                        && string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase);
 
+    // роли
+    bool isAuth = User?.Identity?.IsAuthenticated == true;
+    bool isAdmin = isAuth && User.IsInRole("Admin");
+    bool isForumMod = isAuth && User.IsInRole("ForumModerator");
+    bool isOwner = isAuth && User.IsInRole("Owner");
+    bool showAdminMenu = isAdmin || isForumMod || isOwner;
+
     // ЛОГО от базата с fallback
     string logoUrl = Url.Action("Logo", "Assets") ?? Url.Content("~/images/pluggo-logo.png");
 }
@@ -80,29 +87,57 @@
                     </a>
                 </li>
 
-                @* АДМИН МЕНЮ – dropdown *@
-                @if (User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+                @* ===== Админ / Мод меню ===== *@
+                @if (showAdminMenu)
                 {
                     <li class="dropdown">
                         <a class="pg-link pg-dd-toggle pg-admin-toggle dropdown-toggle"
                            href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="bi bi-speedometer2 me-1"></i>Админ меню
                         </a>
+
                         <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end pg-dd-menu" aria-labelledby="adminDropdown">
-                            <li>
-                                <a id="admin-requests-link" class="dropdown-item d-flex align-items-center gap-2"
-                                   asp-controller="AdminStationRequests" asp-action="Index">
-                                    <i class="bi bi-inboxes"></i><span>Заявки за станции</span>
-                                    <!-- placeholder за баджа; JS ще го създава/ъпдейтва -->
-                                    <span id="pending-requests-badge" class="ms-2 badge rounded-pill bg-danger d-none"></span>
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item d-flex align-items-center gap-2"
-                                   asp-controller="Assets" asp-action="ManageLogo">
-                                    <i class="bi bi-brush"></i><span>Добави/смени лого</span>
-                                </a>
-                            </li>
+                            @* --- Видимо за Admin и Owner: настоящите админ точки --- *@
+                            @if (isAdmin || isOwner)
+                            {
+                                <li>
+                                    <a id="admin-requests-link" class="dropdown-item d-flex align-items-center gap-2"
+                                       asp-controller="AdminStationRequests" asp-action="Index">
+                                        <i class="bi bi-inboxes"></i><span>Заявки за станции</span>
+                                        <span id="pending-requests-badge" class="ms-2 badge rounded-pill bg-danger d-none"></span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center gap-2"
+                                       asp-controller="Assets" asp-action="ManageLogo">
+                                        <i class="bi bi-brush"></i><span>Добави/смени лого</span>
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider" /></li>
+                            }
+
+                            @* --- Видимо за Admin и ForumModerator: Действия с форума --- *@
+                            @if (isAdmin || isForumMod)
+                            {
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center gap-2"
+                                       asp-controller="ForumMod" asp-action="Queue">
+                                        <i class="bi bi-chat-dots"></i><span>Действия с форума</span>
+                                    </a>
+                                </li>
+                            }
+
+                            @* --- Само за Owner: управление на роли --- *@
+                            @if (isOwner)
+                            {
+                                <li><hr class="dropdown-divider" /></li>
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center gap-2"
+                                       asp-controller="Owner" asp-action="Users">
+                                        <i class="bi bi-shield-lock"></i><span>Управление на роли</span>
+                                    </a>
+                                </li>
+                            }
                         </ul>
                     </li>
                 }
@@ -110,7 +145,7 @@
 
             <!-- Профил / Вход -->
             <div class="pg-actions d-flex align-items-center gap-3">
-                @if (User?.Identity?.IsAuthenticated == true)
+                @if (isAuth)
                 {
                     <div class="dropdown">
                         <button class="pg-user-btn d-flex align-items-center gap-2"
@@ -160,7 +195,7 @@
     }
 
     @* LIVE badge за нови заявки (само за администратори) *@
-    @if (User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+    @if (isAdmin)
     {
         <script>
             (function () {
@@ -182,14 +217,10 @@
                             badge.textContent = '';
                             badge.classList.add('d-none');
                         }
-                    } catch (e) {
-                        // тихо игнорираме грешки, за да не пречим на навигацията
-                    }
+                    } catch (e) { }
                 }
-
-                // първоначално и периодично опресняване
                 updatePendingBadge();
-                setInterval(updatePendingBadge, 20000); // през 20 сек.
+                setInterval(updatePendingBadge, 20000);
             })();
         </script>
     }

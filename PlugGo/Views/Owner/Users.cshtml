@@ -1,0 +1,151 @@
+﻿@model List<PlugGo.Controllers.OwnerController.OwnerUserVm>
+@{
+    ViewData["Title"] = "Управление на роли";
+    var q = (string)(ViewBag.Q ?? "");
+    var allRoles = ViewBag.AllRoles as List<string> ?? new List<string>();
+    var currentUserId = ViewBag.CurrentUserId as string ?? "";
+}
+
+<link rel="stylesheet" href="~/css/Admin/owner-users.css" asp-append-version="true" />
+
+<div class="owner-page">
+    <div class="owner-wrap container">
+        <div class="owner-header d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-3">
+            <div>
+                <h1 class="mb-1 owner-title">Управление на роли</h1>
+                <p class="mb-0 owner-subtitle">
+                    Виж всички потребители и управлявай техните роли в приложението.
+                </p>
+            </div>
+            <div class="owner-legend mt-3 mt-md-0">
+                <span class="badge role-admin">Admin</span>
+                <span class="badge role-user">User</span>
+                <span class="badge role-owner">Owner</span>
+                <span class="badge role-forum">ForumModerator</span>
+                <span class="badge role-station">StationOwner</span>
+            </div>
+        </div>
+
+        <form method="get" class="search-form mb-3">
+            <div class="input-group owner-search-group">
+                <span class="input-group-text owner-search-icon">
+                    <i class="bi bi-search"></i>
+                </span>
+                <input type="text"
+                       name="q"
+                       value="@q"
+                       class="form-control owner-search-input"
+                       placeholder="Търси по email, потребителско име или ID…" />
+                <button class="btn btn-primary owner-search-btn" type="submit">
+                    Търси
+                </button>
+            </div>
+        </form>
+
+        @Html.AntiForgeryToken()
+
+        @if (Model.Count == 0)
+        {
+            <div class="alert alert-dark owner-empty">
+                Няма резултати за текущото търсене.
+            </div>
+        }
+        else
+        {
+            <div class="owner-card">
+                <div class="table-responsive owner-table-wrap">
+                    <table class="table table-dark table-striped align-middle owner-table">
+                        <thead>
+                            <tr>
+                                <th>Потребител</th>
+                                <th class="d-none d-md-table-cell">ID</th>
+                                <th>Роли</th>
+                                <th style="width:280px">Добави/махни роля</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in Model)
+                            {
+                                var isCurrent = u.Id == currentUserId;
+                                <tr data-user-id="@u.Id"
+                                    data-is-current="@isCurrent.ToString().ToLower()"
+                                    class="owner-row">
+                                    <td>
+                                        <div class="fw-semibold owner-email">@u.Email</div>
+
+                                        @* Показваме UserName само ако е различен от Email *@
+                                        @if (!string.IsNullOrWhiteSpace(u.UserName) &&
+                                                                        !string.Equals(u.UserName, u.Email, System.StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <div class="text-muted small">@u.UserName</div>
+                                        }
+
+                                        <div class="small d-md-none mt-1 owner-id-mobile">
+                                            <span class="owner-id-label">ID:</span>
+                                            <span class="owner-id-text">@u.Id</span>
+                                        </div>
+                                    </td>
+                                    <td class="small owner-id-cell d-none d-md-table-cell">@u.Id</td>
+                                    <td>
+                                        <div class="roles">
+                                            @if (u.Roles.Count == 0)
+                                            {
+                                                <span class="badge bg-secondary">няма</span>
+                                            }
+                                            else
+                                            {
+                                                foreach (var r in u.Roles)
+                                                {
+                                                    var roleClass = r switch
+                                                    {
+                                                        "Admin" => "role-admin",
+                                                        "Owner" => "role-owner",
+                                                        "User" => "role-user",
+                                                        "ForumModerator" => "role-forum",
+                                                        "StationOwner" => "role-station",
+                                                        _ => "role-other"
+                                                    };
+                                                    <span class="badge owner-role-badge @roleClass">@r</span>
+                                                }
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (!isCurrent)
+                                        {
+                                            <div class="input-group input-group-sm owner-actions">
+                                                <select class="form-select form-select-sm role-select" aria-label="Избор на роля">
+                                                    <option value="">Избери роля…</option>
+                                                    @foreach (var role in allRoles)
+                                                    {
+                                                        <option value="@role">@role</option>
+                                                    }
+                                                </select>
+                                                <button class="btn btn-add btn-sm btn-add-role">
+                                                    <i class="bi bi-check2-circle me-1"></i>
+                                                    Добави
+                                                </button>
+                                                <button class="btn btn-remove btn-sm btn-remove-role">
+                                                    <i class="bi bi-x-circle me-1"></i>
+                                                    Премахни
+                                                </button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small fst-italic">
+                                                Не можеш да променяш собствените си роли.
+                                            </span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<script src="~/js/owner-users.js" asp-append-version="true"></script>
