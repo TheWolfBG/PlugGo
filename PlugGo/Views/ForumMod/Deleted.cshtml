@@ -1,0 +1,296 @@
+﻿@model IEnumerable<PlugGo.Models.Forum.ForumTopic>
+
+@{
+    ViewData["Title"] = "Архив на изтритите теми";
+    var q = ViewBag.Query as string ?? "";
+    var total = ViewBag.Total as int? ?? (Model?.Count() ?? 0);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/Forum/forum-deleted.css" asp-append-version="true" />
+}
+
+<div class="deleted-wrap container">
+    <header class="deleted-header">
+        <div class="deleted-header-left">
+            <span class="deleted-kicker">Форум • Архив</span>
+            <h1 class="deleted-title">Изтрити теми</h1>
+            <p class="deleted-sub">
+                Това е архив на темите, които са премахнати от публичния форум.
+                Можеш да прегледаш основната информация и първото съобщение
+                или да възстановиш тема обратно във форума.
+            </p>
+        </div>
+
+        <div class="deleted-header-right">
+            <div class="deleted-counter @(total == 0 ? "is-empty" : "")">
+                <span class="counter-label">Брой изтрити</span>
+                <span class="counter-value">@total</span>
+            </div>
+        </div>
+    </header>
+
+    <section class="deleted-toolbar">
+        <form method="get" class="deleted-search" autocomplete="off">
+            <div class="search-icon">🔍</div>
+            <input type="text"
+                   name="q"
+                   value="@q"
+                   placeholder="Търси по заглавие, автор или текст…" />
+            @if (!string.IsNullOrWhiteSpace(q))
+            {
+                <a class="search-clear" href="@Url.Action("Deleted", "ForumMod")" title="Изчисти">
+                    ✕
+                </a>
+            }
+            <button class="pg-btn" type="submit">Търси</button>
+        </form>
+
+        <div class="deleted-filters">
+            <div class="chips" role="tablist" aria-label="Филтър">
+                <button type="button" class="chip is-active" data-filter="all">Всички</button>
+                <button type="button" class="chip" data-filter="locked">Заключени</button>
+                <button type="button" class="chip" data-filter="approved">Одобрени</button>
+                <button type="button" class="chip" data-filter="pending">Неодобрени</button>
+            </div>
+
+            <div class="deleted-sort">
+                <label for="sortSelect">Подреждане</label>
+                <select id="sortSelect">
+                    <option value="latest" selected>Най-скоро активни</option>
+                    <option value="oldest">Най-стари</option>
+                    <option value="posts">Най-много съобщения</option>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    @if (!Model.Any())
+    {
+        <section class="deleted-empty">
+            <div class="deleted-empty-icon">📁</div>
+            <h2>Няма изтрити теми</h2>
+            <p>Все още няма теми в архива. Когато се изтрият, ще се появят тук.</p>
+        </section>
+    }
+    else
+    {
+        <section id="deletedList" class="deleted-list">
+            @foreach (var t in Model)
+            {
+                var body = (t.Body ?? string.Empty).Trim();
+                var preview = string.IsNullOrWhiteSpace(body)
+                ? "Няма начално описание."
+                : (body.Length > 260 ? body.Substring(0, 257) + "…" : body);
+
+                var createdLocal = t.CreatedUtc.ToLocalTime();
+                var last = t.LastPostUtc ?? t.CreatedUtc;
+                var lastLocal = last.ToLocalTime();
+                var lastIso = DateTime.SpecifyKind(last, DateTimeKind.Utc).ToUniversalTime().ToString("o");
+
+                var status =
+                t.IsLocked ? "locked" :
+                !t.IsApproved ? "pending" : "approved";
+
+                <article class="pg-topic"
+                         data-status="@status"
+                         data-posts="@t.PostsCount"
+                         data-last="@lastIso"
+                         data-id="@t.Id">
+                    <div class="pg-topic-main">
+                        <div class="pg-topic-badges">
+                            <span class="badge badge-deleted">Изтрита тема</span>
+                            @if (t.IsLocked)
+                            {
+                                <span class="badge badge-locked">Била е заключена</span>
+                            }
+                            @if (!t.IsApproved)
+                            {
+                                <span class="badge badge-pending">Била е неодобрена</span>
+                            }
+                        </div>
+
+                        <h2 class="pg-topic-title">
+                            @t.Title
+                        </h2>
+
+                        <div class="pg-topic-meta">
+                            <span class="meta-author">
+                                <i class="bi bi-person"></i> @t.AuthorDisplayName
+                            </span>
+                            <span class="dot">•</span>
+                            <time datetime="@createdLocal.ToString("o")"
+                                  class="meta-time"
+                                  title="@createdLocal.ToString("F")">
+                                създадена @createdLocal.ToString("g")
+                            </time>
+                            <span class="dot">•</span>
+                            <span class="meta-last js-last">
+                                последна активност преди @HumanizeTimeUtc(last)
+                            </span>
+                            <span class="dot">•</span>
+                            <span class="meta-count">
+                                💬 @t.PostsCount
+                            </span>
+                        </div>
+
+                        <p class="pg-topic-preview">
+                            @preview
+                        </p>
+                    </div>
+
+                    <div class="pg-topic-side">
+                        <div class="side-label">Архив</div>
+                        <div class="side-date">
+                            <span>@lastLocal.ToString("dd.MM.yyyy")</span>
+                            <span class="time">@lastLocal.ToString("HH:mm")</span>
+                        </div>
+
+                        <div class="pg-topic-restore">
+                            <button type="button"
+                                    class="pg-btn pg-btn-restore"
+                                    onclick="pgDeleted.restore(@t.Id, this)">
+                                ⤴ Възстанови
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            }
+        </section>
+    }
+</div>
+
+@functions {
+    string HumanizeTimeUtc(DateTime utc)
+    {
+        var s = DateTime.UtcNow - DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+        if (s.TotalMinutes < 1) return "току-що";
+        if (s.TotalHours < 1) return $"{(int)s.TotalMinutes} мин";
+        if (s.TotalDays < 1) return $"{(int)s.TotalHours} ч";
+        return $"{(int)s.TotalDays} дни";
+    }
+}
+
+@section Scripts {
+    <script>
+        // общ toast за тази страница
+        function pgDeletedToast(text) {
+            let el = document.querySelector('.pg-toast');
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'pg-toast';
+                document.body.appendChild(el);
+            }
+            el.textContent = text;
+            el.classList.add('in');
+            setTimeout(() => el.classList.remove('in'), 2200);
+        }
+
+        (function () {
+            const chips = document.querySelectorAll('.deleted-filters .chip');
+            const cards = Array.from(document.querySelectorAll('.deleted-list .pg-topic'));
+            const sortSelect = document.getElementById('sortSelect');
+
+            function applyFilter(filter) {
+                chips.forEach(c => c.classList.toggle('is-active', c.dataset.filter === filter));
+                cards.forEach(card => {
+                    const st = card.getAttribute('data-status');
+                    const show =
+                        filter === 'all' ||
+                        (filter === 'locked' && st === 'locked') ||
+                        (filter === 'approved' && st === 'approved') ||
+                        (filter === 'pending' && st === 'pending');
+                    card.style.display = show ? '' : 'none';
+                });
+            }
+
+            chips.forEach(c => {
+                c.addEventListener('click', () => applyFilter(c.dataset.filter));
+            });
+
+            function sortCards(mode) {
+                const parent = document.getElementById('deletedList');
+                if (!parent) return;
+
+                const arr = cards.slice();
+
+                arr.sort((a, b) => {
+                    if (mode === 'posts') {
+                        const pa = parseInt(a.getAttribute('data-posts') || '0', 10);
+                        const pb = parseInt(b.getAttribute('data-posts') || '0', 10);
+                        return pb - pa;
+                    }
+
+                    const da = new Date(a.getAttribute('data-last') || '');
+                    const db = new Date(b.getAttribute('data-last') || '');
+
+                    if (mode === 'oldest') return da - db;
+                    return db - da; // latest
+                });
+
+                arr.forEach(el => parent.appendChild(el));
+            }
+
+            sortSelect?.addEventListener('change', () => sortCards(sortSelect.value));
+            sortCards('latest');
+
+            // auto-update "последна активност преди N"
+            const lastEls = document.querySelectorAll('.pg-topic .js-last');
+
+            function humanize(dt) {
+                const now = new Date();
+                const s = Math.max(0, (now - dt) / 1000);
+                if (s < 60) return "току-що";
+                if (s < 3600) return `${Math.floor(s / 60)} мин`;
+                if (s < 86400) return `${Math.floor(s / 3600)} ч`;
+                return `${Math.floor(s / 86400)} дни`;
+            }
+
+            function tick() {
+                lastEls.forEach(el => {
+                    const card = el.closest('.pg-topic');
+                    if (!card) return;
+                    const iso = card.getAttribute('data-last');
+                    if (!iso) return;
+                    const dt = new Date(iso);
+                    el.textContent = `последна активност преди ${humanize(dt)}`;
+                });
+            }
+
+            tick();
+            setInterval(tick, 60000);
+
+            // ======================
+            // Restore API
+            // ======================
+            async function postForm(url, body) {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body
+                });
+                return res.ok;
+            }
+
+            function getCard(btn) {
+                return btn.closest('.pg-topic');
+            }
+
+            window.pgDeleted = {
+                restore: async function (id, btn) {
+                    const card = getCard(btn);
+                    if (!card) return;
+
+                    if (!confirm('Да възстановя ли тази тема обратно във форума?')) return;
+
+                    const ok = await postForm('/ForumMod/RestoreTopic', `id=${encodeURIComponent(id)}`);
+                    if (ok) {
+                        card.classList.add('pg-topic--gone');
+                        pgDeletedToast('Темата е възстановена.');
+                        setTimeout(() => card.remove(), 220);
+                    }
+                }
+            };
+        })();
+    </script>
+}

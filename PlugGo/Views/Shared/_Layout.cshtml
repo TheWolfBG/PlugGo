@@ -116,8 +116,8 @@
                                 <li><hr class="dropdown-divider" /></li>
                             }
 
-                            @* --- Видимо за Admin и ForumModerator: Действия с форума --- *@
-                            @if (isAdmin || isForumMod)
+                            @* --- Видимо за Admin, ForumModerator И Owner: Действия с форума --- *@
+                            @if (isAdmin || isForumMod || isOwner)
                             {
                                 <li>
                                     <a class="dropdown-item d-flex align-items-center gap-2"
@@ -194,8 +194,8 @@
                 async defer></script>
     }
 
-    @* LIVE badge за нови заявки (само за администратори) *@
-    @if (isAdmin)
+    @* LIVE badge за нови заявки (Admin + Owner) *@
+    @if (isAdmin || isOwner)
     {
         <script>
             (function () {

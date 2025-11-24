@@ -5,7 +5,11 @@
     ViewData["Title"] = Model.Title;
 
     var canWrite = Model.IsApproved && !Model.IsLocked && User.Identity!.IsAuthenticated;
-    var canModerate = User.IsInRole("Admin") || User.IsInRole("ForumModerator");
+
+    var canModerate =
+        User.IsInRole(ForumRoles.Admin) ||
+        User.IsInRole(ForumRoles.ForumModerator) ||
+        User.IsInRole(ForumRoles.Owner);
 
     var body = (Model.Body ?? string.Empty).Trim();
     int charCount = body.Length;
@@ -58,7 +62,7 @@
                         @(Model.IsLocked ? "Отключи" : "Заключи")
                     </button>
                 </form>
-                <form asp-controller="ForumMod" asp-action="DeleteTopic" method="post"
+                <form asp-controller="ForumMod" asp-action="Deleted" method="post"
                       onsubmit="return confirm('Сигурни ли сте, че искате да изтриете темата?');">
                     <input type="hidden" name="id" value="@Model.Id" />
                     <button class="pg-btn danger small" data-delete-topic type="submit">Изтрий тема</button>
@@ -125,7 +129,10 @@
     {
         <form id="composer" class="composer" enctype="multipart/form-data" autocomplete="off">
             <label class="btn-attach" for="fileInput" title="Прикачи">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 15V7.5a5.5 5.5 0 0 0-11 0V17a3 3 0 0 0 6 0V8" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M21 15V7.5a5.5 5.5 0 0 0-11 0V17a3 3 0 0 0 6 0V8"
+                          stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
             </label>
             <input type="file" id="fileInput" name="files" multiple hidden />
 
@@ -137,16 +144,21 @@
 
             <button type="button" id="editCancelBtn" class="btn-cancel" title="Откажи (Esc)" hidden>✕</button>
             <button type="submit" id="sendBtn" class="btn-send" title="Изпрати/Запази">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 12h8M19 12l-14 7 3-7-3-7 14 7Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12h8M19 12l-14 7 3-7-3-7 14 7Z"
+                          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
             </button>
         </form>
     }
     else
     {
         <div class="composer disabled">
-            @(!Model.IsApproved ? "Темата очаква одобрение от модератор."
+            @(
+                    !Model.IsApproved ? "Темата очаква одобрение от модератор."
                     : Model.IsLocked ? "Темата е заключена."
-                    : "Влез в профила си, за да пишеш.")
+                    : "Влез в профила си, за да пишеш."
+                    )
     </div>
         }
 </div>
@@ -156,7 +168,22 @@
         // Данни за JS
         window.forumTopicId = @Model.Id;
         window.currentUserDisplayName = '@User.GetDisplayName()';
-        window.canModerate = @((User.IsInRole("Admin") || User.IsInRole("ForumModerator")).ToString().ToLower());
+        window.currentUserId = '@User.GetUserId()';
+
+        // роли на текущия
+        window.currentUserRole = {
+            isOwner: @(User.IsInRole(ForumRoles.Owner).ToString().ToLower()),
+            isAdmin: @(User.IsInRole(ForumRoles.Admin).ToString().ToLower()),
+            isForumMod: @(User.IsInRole(ForumRoles.ForumModerator).ToString().ToLower())
+        };
+
+        // Admin + Mod + Owner имат мод-права
+        window.canModerate = @(
+            (User.IsInRole(ForumRoles.Admin)
+                || User.IsInRole(ForumRoles.ForumModerator)
+                || User.IsInRole(ForumRoles.Owner))
+                .ToString().ToLower()
+        );
 
         // 1) Фокус при клик където и да е в полето
         (function () {
@@ -165,10 +192,9 @@
             if (!wrap || !ta) return;
 
             wrap.addEventListener('mousedown', (e) => {
-                // ако не е клик върху бутон/линк – фокусирай textarea
                 const tag = (e.target.tagName || '').toLowerCase();
                 if (tag !== 'textarea' && tag !== 'button' && tag !== 'label' && tag !== 'svg' && tag !== 'path') {
-                    e.preventDefault(); // предотвратява "отмъкване" на фокуса
+                    e.preventDefault();
                     ta.focus();
                 }
             });
@@ -184,7 +210,7 @@
 
             function autoResize() {
                 ta.style.height = '0px';
-                const h = Math.min(ta.scrollHeight, 220); // ограничение до 220px
+                const h = Math.min(ta.scrollHeight, 220);
                 ta.style.height = h + 'px';
             }
 
@@ -198,7 +224,6 @@
             }
 
             ta.addEventListener('input', onInput);
-            // първоначално
             autoResize();
             onInput();
         })();

@@ -8,7 +8,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,Owner")]
 public class AdminStationRequestsController : Controller
 {
     private readonly ApplicationDbContext _db;

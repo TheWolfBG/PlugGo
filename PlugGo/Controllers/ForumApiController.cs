@@ -19,21 +19,45 @@ namespace PlugGo.Controllers
             _svc = svc;
         }
 
-        // ===== Съобщения в тема (вече връща и authorId, authorIsStaff и показва EDIT време) =====
+        // ===== Съобщения в тема (вече връща и authorId, роли на автора и EDIT време) =====
         [HttpGet("topic/{id}/messages")]
         public async Task<IActionResult> Messages(int id)
         {
             var topic = await _db.ForumTopics.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
             if (topic == null || topic.IsDeleted) return NotFound();
-            if (!topic.IsApproved &&
-                !(User.IsInRole(ForumRoles.Admin) || User.IsInRole(ForumRoles.ForumModerator)))
-                return Forbid();
 
-            // всички Admin/ForumModerator userId-та, за да не показваме бан/таймаут върху тях
-            var staffIds = await (from ur in _db.UserRoles
-                                  join r in _db.Roles on ur.RoleId equals r.Id
-                                  where r.Name == ForumRoles.Admin || r.Name == ForumRoles.ForumModerator
-                                  select ur.UserId).ToListAsync();
+            // Ако темата не е одобрена, я виждат само Admin, ForumModerator И Owner
+            if (!topic.IsApproved &&
+                !(User.IsInRole(ForumRoles.Admin) ||
+                  User.IsInRole(ForumRoles.ForumModerator) ||
+                  User.IsInRole(ForumRoles.Owner)))
+            {
+                return Forbid();
+            }
+
+            // всички Admin/ForumModerator/Owner userId-та и поотделно
+            var roleRecords = await (from ur in _db.UserRoles
+                                     join r in _db.Roles on ur.RoleId equals r.Id
+                                     where r.Name == ForumRoles.Admin
+                                        || r.Name == ForumRoles.ForumModerator
+                                        || r.Name == ForumRoles.Owner
+                                     select new { ur.UserId, r.Name })
+                                    .ToListAsync();
+
+            var adminIds = roleRecords
+                .Where(x => x.Name == ForumRoles.Admin)
+                .Select(x => x.UserId)
+                .ToHashSet();
+
+            var modIds = roleRecords
+                .Where(x => x.Name == ForumRoles.ForumModerator)
+                .Select(x => x.UserId)
+                .ToHashSet();
+
+            var ownerIds = roleRecords
+                .Where(x => x.Name == ForumRoles.Owner)
+                .Select(x => x.UserId)
+                .ToHashSet();
 
             var posts = await _db.ForumPosts
                 .Include(p => p.Attachments)
@@ -45,15 +69,32 @@ namespace PlugGo.Controllers
             {
                 id = p.Id,
                 authorId = p.AuthorId,
-                authorIsStaff = staffIds.Contains(p.AuthorId), // ⬅ важно за менюто ⋯
+
+                // роли на автора
+                authorIsOwner = ownerIds.Contains(p.AuthorId),
+                authorIsAdmin = adminIds.Contains(p.AuthorId),
+                authorIsForumModerator = modIds.Contains(p.AuthorId),
+                authorIsStaff = ownerIds.Contains(p.AuthorId) ||
+                                adminIds.Contains(p.AuthorId) ||
+                                modIds.Contains(p.AuthorId),
+
                 rawContent = p.Content,
                 htmlContent = System.Net.WebUtility.HtmlEncode(p.Content).Replace("\n", "<br/>"),
                 authorDisplayName = p.AuthorDisplayName,
-                // показвай EditedUtc ако има; така Stamp-ът се ъпдейтва визуално
+
+                // показвай EditedUtc ако има; така stamp-ът се ъпдейтва визуално
                 createdLocal = DateTime.SpecifyKind(p.EditedUtc ?? p.CreatedUtc, DateTimeKind.Utc).ToLocalTime(),
                 edited = p.EditedUtc != null,
+
+                // Авторът може да си редактира
                 canEdit = User.Identity!.IsAuthenticated && p.AuthorId == User.GetUserId(),
-                canDelete = User.IsInRole(ForumRoles.Admin) || User.IsInRole(ForumRoles.ForumModerator),
+
+                // Триене: Admin, ForumModerator И Owner (бекенд-флаг, JS може да го ползва)
+                canDelete =
+                    User.IsInRole(ForumRoles.Admin) ||
+                    User.IsInRole(ForumRoles.ForumModerator) ||
+                    User.IsInRole(ForumRoles.Owner),
+
                 attachments = p.Attachments.Select(a => new
                 {
                     path = a.StoredPath,

@@ -1,26 +1,231 @@
 ﻿@model IEnumerable<PlugGo.Models.Forum.ForumTopic>
+
 @{
-	ViewData["Title"] = "Опашка за одобрение";
+    ViewData["Title"] = "Опашка за одобрение";
+    var total = Model?.Count() ?? 0;
 }
-<div class="pg-container">
-	<h2>Чакащи теми</h2>
-	<div class="pg-topics">
-		@foreach (var t in Model)
-		{
-			<div class="pg-topic">
-				<div class="left"><div class="title">@t.Title</div><div class="meta">@t.AuthorDisplayName • @t.CreatedUtc.ToLocalTime().ToString("g")</div></div>
-				<div class="right">
-					<form asp-action="Approve" method="post"><input type="hidden" name="id" value="@t.Id" /><button class="pg-btn">Одобри</button></form>
-					<button class="pg-btn pg-ghost" onclick="lockTopic(@t.Id,true)">Заключи</button>
-					<button class="pg-btn danger" onclick="deleteTopic(@t.Id)">Изтрий</button>
-				</div>
-			</div>
-		}
-	</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/Forum/forum-queue.css" asp-append-version="true" />
+}
+
+<div class="queue-wrap container">
+    <header class="queue-header">
+        <div class="queue-header-left">
+            <span class="queue-kicker">Форум • Модерация</span>
+            <h1 class="queue-title">Чакащи теми</h1>
+            <p class="queue-sub">
+                Виж заявените теми, прегледай първото съобщение и реши дали да ги одобриш,
+                заключиш или изтриеш.
+            </p>
+        </div>
+
+        <div class="queue-header-right">
+            <div class="queue-counter @(total == 0 ? "is-empty" : "")">
+                <span class="counter-label">Общо чакащи</span>
+                <span class="counter-value">@total</span>
+            </div>
+        </div>
+    </header>
+
+    @if (!Model.Any())
+    {
+        <section class="queue-empty">
+            <div class="queue-empty-icon">✅</div>
+            <h2>Няма чакащи теми</h2>
+            <p>Всички теми са прегледани. Когато се появят нови заявки, ще се покажат тук.</p>
+        </section>
+    }
+    else
+    {
+        <section class="queue-list">
+            @foreach (var t in Model)
+            {
+                // кратък откъс от първото съобщение
+                var body = (t.Body ?? string.Empty).Trim();
+                string preview = string.IsNullOrWhiteSpace(body)
+                ? "Няма начално описание."
+                : (body.Length > 260 ? body.Substring(0, 257) + "…" : body);
+
+                var createdLocal = t.CreatedUtc.ToLocalTime();
+                var createdIso = DateTime.SpecifyKind(t.CreatedUtc, DateTimeKind.Utc).ToUniversalTime().ToString("o");
+
+                <article class="pg-topic" data-id="@t.Id" data-created="@createdIso">
+                    <div class="pg-topic-main">
+                        <div class="pg-topic-badges">
+                            <span class="badge badge-pending">Чака одобрение</span>
+                            @if (t.IsLocked)
+                            {
+                                <span class="badge badge-locked">Заключена</span>
+                            }
+                        </div>
+
+                        <h2 class="pg-topic-title">
+                            @t.Title
+                        </h2>
+
+                        <div class="pg-topic-meta">
+                            <span class="meta-author">
+                                <i class="bi bi-person"></i> @t.AuthorDisplayName
+                            </span>
+                            <span class="dot">•</span>
+                            <time datetime="@createdIso"
+                                  title="@createdLocal.ToString("F")"
+                                  class="meta-time js-created">
+                                @createdLocal.ToString("g")
+                            </time>
+                            <span class="dot">•</span>
+                            <span class="meta-ago js-ago">
+                                преди @HumanizeTimeUtc(t.CreatedUtc)
+                            </span>
+                            <span class="dot">•</span>
+                            <span class="meta-count">
+                                <i class="bi bi-chat-dots"></i> @t.PostsCount съобщения
+                            </span>
+                        </div>
+
+                        <p class="pg-topic-preview">
+                            @preview
+                        </p>
+                    </div>
+
+                    <div class="pg-topic-actions">
+                        <button type="button"
+                                class="pg-btn pg-btn-approve"
+                                onclick="pgQueue.approve(@t.Id, this)">
+                            ✔ Одобри
+                        </button>
+
+                        <button type="button"
+                                class="pg-btn pg-btn-secondary"
+                                onclick="pgQueue.toggleLock(@t.Id, @t.IsLocked.ToString().ToLower(), this)">
+                            <span class="lock-label">
+                                @(t.IsLocked ? "Отключи" : "Заключи")
+                            </span>
+                        </button>
+
+                        <button type="button"
+                                class="pg-btn pg-btn-danger"
+                                onclick="pgQueue.delete(@t.Id, this)">
+                            🗑 Изтрий
+                        </button>
+                    </div>
+                </article>
+            }
+        </section>
+    }
 </div>
+
+@functions {
+    // използваме UTC, както на другите места
+    string HumanizeTimeUtc(DateTime utc)
+    {
+        var s = DateTime.UtcNow - DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+        if (s.TotalMinutes < 1) return "току-що";
+        if (s.TotalHours < 1) return $"{(int)s.TotalMinutes} мин";
+        if (s.TotalDays < 1) return $"{(int)s.TotalHours} ч";
+        return $"{(int)s.TotalDays} дни";
+    }
+}
+
 @section Scripts {
-	<script>
-		async function lockTopic(id,lockIt){ await fetch('/ForumMod/Lock',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`id=${id}&lockIt=${lockIt}`}); location.reload(); }
-		async function deleteTopic(id){ await fetch('/ForumMod/DeleteTopic',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`id=${id}`}); location.reload(); }
-	</script>
+    <script>
+        // малък helper за toast
+        function pgShowToast(text) {
+            let el = document.querySelector('.pg-toast');
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'pg-toast';
+                document.body.appendChild(el);
+            }
+            el.textContent = text;
+            el.classList.add('in');
+            setTimeout(() => el.classList.remove('in'), 2200);
+        }
+
+        (function () {
+            async function postForm(url, body) {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body
+                });
+                return res.ok;
+            }
+
+            function getCard(btn) {
+                return btn.closest('.pg-topic');
+            }
+
+            window.pgQueue = {
+                approve: async function (id, btn) {
+                    const card = getCard(btn);
+                    if (!card) return;
+
+                    if (!confirm('Сигурен ли си, че искаш да одобриш темата?')) return;
+
+                    const ok = await postForm('/ForumMod/Approve', `id=${encodeURIComponent(id)}`);
+                    if (ok) {
+                        card.classList.add('pg-topic--gone');
+                        pgShowToast('Темата е одобрена.');
+                        setTimeout(() => card.remove(), 220);
+                    }
+                },
+
+                toggleLock: async function (id, isLockedStr, btn) {
+                    const card = getCard(btn);
+                    if (!card) return;
+
+                    const isLocked = isLockedStr === 'true';
+                    const ok = await postForm('/ForumMod/Lock',
+                        `id=${encodeURIComponent(id)}&lockIt=${(!isLocked).toString()}`);
+
+                    if (ok) {
+                        const label = btn.querySelector('.lock-label');
+                        if (label) label.textContent = isLocked ? 'Заключи' : 'Отключи';
+                        pgShowToast(isLocked ? 'Темата е отключена.' : 'Темата е заключена.');
+                    }
+                },
+
+                delete: async function (id, btn) {
+                    const card = getCard(btn);
+                    if (!card) return;
+
+                    if (!confirm('Сигурен ли си, че искаш да изтриеш темата?')) return;
+
+                    const ok = await postForm('/ForumMod/DeleteTopic', `id=${encodeURIComponent(id)}`);
+                    if (ok) {
+                        card.classList.add('pg-topic--gone');
+                        pgShowToast('Темата е изтрита.');
+                        setTimeout(() => card.remove(), 220);
+                    }
+                }
+            };
+
+            // авто-обновяване на "преди N ..." за всяка карта
+            const agoEls = document.querySelectorAll('.pg-topic[data-created] .js-ago');
+            function humanize(dt) {
+                const now = new Date();
+                const s = Math.max(0, (now - dt) / 1000);
+                if (s < 60) return "току-що";
+                if (s < 3600) return `${Math.floor(s / 60)} мин`;
+                if (s < 86400) return `${Math.floor(s / 3600)} ч`;
+                return `${Math.floor(s / 86400)} дни`;
+            }
+
+            function tick() {
+                agoEls.forEach(el => {
+                    const card = el.closest('.pg-topic');
+                    if (!card) return;
+                    const iso = card.getAttribute('data-created');
+                    if (!iso) return;
+                    const dt = new Date(iso);
+                    el.textContent = `преди ${humanize(dt)}`;
+                });
+            }
+
+            tick();
+            setInterval(tick, 60000);
+        })();
+    </script>
 }

@@ -4,5 +4,6 @@
     {
         public const string Admin = "Admin";
         public const string ForumModerator = "ForumModerator";
+        public const string Owner = "Owner";
     }
 }

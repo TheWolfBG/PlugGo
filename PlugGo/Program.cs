@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 using PlugGo.Hubs;
+using PlugGo.Infrastructure.Auth;
 using PlugGo.Services.Forums;
 
 namespace PlugGo
@@ -80,8 +81,8 @@ namespace PlugGo
             // 1) Политика за модерация (ползваш вече наличните роли: Admin, ForumModerator)
             builder.Services.AddAuthorization(options =>
             {
-                options.AddPolicy("CanModerateForum",
-                    p => p.RequireRole("Admin", "ForumModerator"));
+                options.AddPolicy("CanModerateForum", policy =>
+                    policy.RequireRole(ForumRoles.Admin, ForumRoles.ForumModerator, ForumRoles.Owner));
             });
 
             // 2) Регистрация на Forum Service (DI)

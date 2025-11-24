@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using PlugGo.Data;           
-using PlugGo.Models;         
+using PlugGo.Data;
+using PlugGo.Models;
 
 // ImageSharp
 using SixLabors.ImageSharp;
@@ -25,7 +25,6 @@ namespace PlugGo.Web.Controllers
             _db = db;
         }
 
- 
         [HttpGet("/assets/logo")]
         [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Client, NoStore = false)]
         public async Task<IActionResult> Logo()
@@ -49,17 +48,22 @@ namespace PlugGo.Web.Controllers
         public Task<IActionResult> LogoConventional() => Logo();
 
         // GET: /Assets/ManageLogo
-        [Authorize(Roles = "Admin")]
+        // Admin И Owner имат достъп
+        [Authorize(Roles = "Admin,Owner")]
         [HttpGet]
         public async Task<IActionResult> ManageLogo()
         {
-            var hasLogo = await _db.AppAssets.AsNoTracking().AnyAsync(a => a.Key == "logo");
+            var hasLogo = await _db.AppAssets
+                                   .AsNoTracking()
+                                   .AnyAsync(a => a.Key == "logo");
+
             ViewBag.HasLogo = hasLogo;
             return View(); // Views/Assets/ManageLogo.cshtml
         }
 
         // POST: /Assets/ManageLogo
-        [Authorize(Roles = "Admin")]
+        // Admin И Owner имат достъп
+        [Authorize(Roles = "Admin,Owner")]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ManageLogo(IFormFile file)
@@ -89,7 +93,7 @@ namespace PlugGo.Web.Controllers
 
             // Целеви размери за унификация в навигацията
             const int TARGET_HEIGHT = 80;  // съобрази с .pg-logo-home-img { height: 80px; }
-            const int MAX_WIDTH = 320; // ограничение на прекалено широки лога
+            const int MAX_WIDTH = 320;     // ограничение на прекалено широки лога
 
             byte[] bytesToStore;
             string storedContentType;

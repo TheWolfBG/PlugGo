@@ -313,7 +313,7 @@ body {
 
     .composer-field textarea {
         width: 100%;
-        min-height: 56px; /* по-голямо поле */
+        min-height: 56px;
         max-height: 220px;
         border: 0;
         outline: none !important;
@@ -321,7 +321,7 @@ body {
         color: var(--text);
         resize: none;
         overflow: auto;
-        padding: 10px 44px 28px 4px; /* място за брояча вдясно */
+        padding: 10px 44px 28px 4px;
         font: inherit;
     }
 
@@ -344,7 +344,7 @@ body {
     padding: 2px 8px;
     border-radius: 10px;
     border: 1px solid var(--line);
-    pointer-events: none; /* да не „краде“ клик */
+    pointer-events: none;
 }
 
     .counter.near {
@@ -452,4 +452,139 @@ body {
 
     .op-body .muted {
         color: var(--muted)
+    }
+
+/* ============================
+   MODAL (Таймаут / Бан)
+   ============================ */
+
+.pg-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.pg-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 10, 20, 0.78);
+    backdrop-filter: blur(6px);
+    pointer-events: auto;
+}
+
+.pg-modal__dialog {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.pg-modal__content {
+    pointer-events: auto;
+    width: 100%;
+    background: var(--panel);
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .7);
+    padding: 18px 20px 16px;
+}
+
+.pg-modal__title {
+    font-size: 1.1rem;
+    font-weight: 800;
+    margin: 0 0 8px;
+}
+
+.pg-modal__body {
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--text);
+}
+
+.pg-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: .9rem;
+}
+
+    .pg-field label {
+        color: var(--muted);
+        font-weight: 600;
+    }
+
+.pg-radio {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+}
+
+    .pg-radio label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: .9rem;
+        cursor: pointer;
+    }
+
+    .pg-radio input[type="radio"] {
+        accent-color: var(--accent2);
+    }
+
+.pg-input {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel2);
+    padding: 8px 10px;
+    color: var(--text);
+    outline: none;
+}
+
+    .pg-input::placeholder {
+        color: var(--muted);
+    }
+
+.pg-modal__footer {
+    margin-top: 16px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* бутони в модала – използват вече .pg-btn/.pg-btn.pg-ghost/.pg-btn.danger */
+
+.pg-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(15, 27, 43, 0.96);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: .9rem;
+    opacity: 0;
+    transform: translateY(6px);
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 5100;
+}
+
+    .pg-toast.in {
+        opacity: 1;
+        transform: translateY(0);
     }

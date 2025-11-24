@@ -1,14 +1,21 @@
 ﻿// Chat UI + модерация ⋯ с вътрешен модал (не browser prompt), бан-банер, правилен timestamp при edit
 (function () {
     const topicId = (window.forumTopicId ?? '').toString();
-    const canModerate = !!window.canModerate;
+
+    // Флаг от Razor – true за Admin / ForumModerator / Owner
+    const canModerateGlobal = !!window.canModerate;
 
     const listEl = document.getElementById('messages');
     const tpl = document.getElementById('tpl-msg');
     const form = document.getElementById('composer');
     const input = document.getElementById('msgInput');
-    const sendBtn = document.getElementById('sendBtn');
     const cancelBtn = document.getElementById('editCancelBtn');
+
+    const currentUserId = window.currentUserId || null;
+    const role = window.currentUserRole || {};
+    const isOwner = !!role.isOwner;
+    const isAdmin = !!role.isAdmin;
+    const isMod = !!role.isForumMod;
 
     let editingId = null;
 
@@ -147,9 +154,38 @@
         setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, 2500);
     }
 
+    // правила "кой кого може да банва"
+    function canBanTarget(m) {
+        if (!canModerateGlobal) return false;
+
+        const targetOwner = !!m.authorIsOwner;
+        const targetAdmin = !!m.authorIsAdmin;
+        // const targetMod = !!m.authorIsForumModerator; // ако ти потрябва
+
+        if (isOwner) {
+            // Owner може всички (фронтенд; в бекенда също ще го ограничим при нужда)
+            return true;
+        }
+
+        if (isAdmin) {
+            // Админ не може да пипа Owner
+            if (targetOwner) return false;
+            return true;
+        }
+
+        if (isMod) {
+            // Модератор не може да пипа Admin или Owner
+            if (targetOwner || targetAdmin) return false;
+            return true;
+        }
+
+        return false;
+    }
+
     function buildMenu(bubble, m) {
         const host = bubble.querySelector('.menu');
         const btn = bubble.querySelector('.menu-btn');
+        if (!btn || !host) return;
 
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -165,22 +201,29 @@
                 list.appendChild(edit);
             }
 
-            if (m.canDelete || canModerate) {
+            // Изтриване на съобщение – ако можем да модерираме
+            if (canModerateGlobal) {
                 const del = document.createElement('div');
                 del.className = 'item danger';
                 del.textContent = '🗑  Изтрий съобщение';
                 del.onclick = async () => {
                     hideAllMenus();
                     if (!confirm('Изтриване на съобщението?')) return;
-                    await fetch('/ForumMod/DeletePost', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `id=${m.id}` });
+                    await fetch('/ForumMod/DeletePost', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: `id=${m.id}`
+                    });
                     window.notifyDelete && window.notifyDelete(m.id);
                     await window.reloadMessages();
                 };
                 list.appendChild(del);
             }
 
-            // НЕ показвай бан/таймаут върху админ/мод или върху себе си
-            if (canModerate && !m.authorIsStaff && m.authorId !== window.currentUserId) {
+            const isSelf = currentUserId && m.authorId === currentUserId;
+            const canBanThis = !isSelf && canBanTarget(m);
+
+            if (canBanThis) {
                 const timeout = document.createElement('div');
                 timeout.className = 'item';
                 timeout.textContent = '⏳ Таймаут…';
@@ -193,6 +236,8 @@
                 ban.onclick = () => { hideAllMenus(); modBan(m.authorId); };
                 list.appendChild(ban);
             }
+
+            if (!list.childNodes.length) return;
 
             host.appendChild(list);
             btn.setAttribute('aria-expanded', 'true');
@@ -220,9 +265,16 @@
         if (m.attachments?.length) {
             for (const a of m.attachments) {
                 if (a.isImage) {
-                    const img = document.createElement('img'); img.src = '/' + a.path; img.alt = a.fileName; attWrap.appendChild(img);
+                    const img = document.createElement('img');
+                    img.src = '/' + a.path;
+                    img.alt = a.fileName;
+                    attWrap.appendChild(img);
                 } else {
-                    const link = document.createElement('a'); link.href = '/' + a.path; link.textContent = a.fileName; link.target = '_blank'; attWrap.appendChild(link);
+                    const link = document.createElement('a');
+                    link.href = '/' + a.path;
+                    link.textContent = a.fileName;
+                    link.target = '_blank';
+                    attWrap.appendChild(link);
                 }
             }
         }
@@ -238,22 +290,22 @@
         if (keep) scrollBottom(true);
     }
 
-    // публично (hub ще я вика)
     window.reloadMessages = async function () { render(await fetchMessages()); };
 
-    // auto-resize textarea
     if (input) {
-        const ar = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 150) + 'px'; };
+        const ar = () => {
+            input.style.height = 'auto';
+            input.style.height = Math.min(input.scrollHeight, 150) + 'px';
+        };
         input.addEventListener('input', () => { ar(); window.typing && window.typing(); });
         ar();
     }
 
-    // submit (изпращане/запазване)
     if (form) {
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            if (editingId) { // save
+            if (editingId) {
                 const res = await fetch('/Forum/EditMessage', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -268,12 +320,12 @@
                 return;
             }
 
-            // new message
             const fd = new FormData(form);
             fd.append('topicId', topicId);
             const res = await fetch('/Forum/PostMessage', { method: 'POST', body: fd, cache: 'no-store' });
             if (res.ok) {
-                form.reset(); input.style.height = '40px';
+                form.reset();
+                input.style.height = '40px';
                 window.notifyNewPost && window.notifyNewPost();
                 await window.reloadMessages();
                 scrollBottom(true);
@@ -284,7 +336,6 @@
         });
     }
 
-    // ===== Header мод-бутони =====
     const lockBtn = document.querySelector('[data-lock-toggle]');
     if (lockBtn) {
         lockBtn.addEventListener('click', async () => {
@@ -325,7 +376,6 @@
         });
     }
 
-    // ===== Бан банер (статус при зареждане) =====
     function banBanner(text) {
         let b = document.getElementById('banNotice');
         if (!b) {
@@ -335,7 +385,6 @@
             form.parentElement.insertBefore(b, form);
         }
         b.textContent = text;
-        // disable composer
         if (input) input.disabled = true;
         document.querySelectorAll('#composer input, #composer textarea, #composer button').forEach(el => el.disabled = true);
     }
@@ -353,7 +402,6 @@
         }
     })();
 
-    // init
     window.reloadMessages();
     setTimeout(scrollBottom, 150);
 })();
