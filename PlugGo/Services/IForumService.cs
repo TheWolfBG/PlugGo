@@ -1,5 +1,4 @@
-﻿// Services/Forum/IForumService.cs
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -43,13 +42,16 @@ namespace PlugGo.Services.Forums
         Task DeletePostAsync(long postId, CancellationToken ct);
 
         // ---- Банове ----
-        /// Проверка за бан (перманентен или временен).
+
+        /// Проверка за активен бан (перманентен или временен).
         Task<bool> IsUserBannedAsync(string userId, CancellationToken ct);
 
-        /// Бан до дата (null = перманентен).
+        /// Създава бан.
+        /// - expiresUtc == null  => перманентен бан. Всички други активни банове/таймаути за потребителя се ревокират.
+        /// - expiresUtc != null  => таймаут. Ако потребителят има активен пермабан, хвърля InvalidOperationException.
         Task BanUserAsync(string userId, DateTime? expiresUtc, string reason, string byId, CancellationToken ct);
 
-        /// Ревокира бан.
+        /// Ревокира конкретен бан (независимо дали е пермабан или таймаут).
         Task UnbanUserAsync(int banId, CancellationToken ct);
     }
 }

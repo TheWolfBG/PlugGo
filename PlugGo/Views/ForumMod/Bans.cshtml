@@ -1,0 +1,261 @@
+﻿@model IEnumerable<PlugGo.Controllers.ForumBanListItemVm>
+
+@{
+    ViewData["Title"] = "Форум – банове и таймаути";
+    ViewBag.BodyClass = "pg-forum";
+
+    var scope = (string?)(ViewBag.Scope ?? "active");
+    var q = ViewBag.Query as string ?? string.Empty;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/Forum/forum-bans.css" asp-append-version="true" />
+}
+
+<div class="forum-bans container-xl">
+
+    <!-- HEADER -->
+    <div class="bans-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="bans-dot"></span>
+                <h1 class="bans-title mb-0">Банове и таймаути</h1>
+            </div>
+            <p class="bans-subtitle mb-0">
+                Преглед и управление на блокирани профили във форума.
+            </p>
+        </div>
+
+        <!-- TABS (Реални бутони) -->
+        <div class="btn-group bans-tabs" role="group">
+            <a asp-action="Bans" asp-route-scope="active" asp-route-q="@q"
+               class="btn btn-sm bans-tab @(scope=="active" ? "active" : "")">
+                Активни
+            </a>
+            <a asp-action="Bans" asp-route-scope="expired" asp-route-q="@q"
+               class="btn btn-sm bans-tab @(scope=="expired" ? "active" : "")">
+                Изтекли
+            </a>
+            <a asp-action="Bans" asp-route-scope="revoked" asp-route-q="@q"
+               class="btn btn-sm bans-tab @(scope=="revoked" ? "active" : "")">
+                Премахнати
+            </a>
+            <a asp-action="Bans" asp-route-scope="all" asp-route-q="@q"
+               class="btn btn-sm bans-tab @(scope=="all" ? "active" : "")">
+                Всички
+            </a>
+        </div>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-4">
+        <form asp-action="Bans" method="get" class="d-flex flex-wrap gap-2 align-items-center w-100 w-md-auto">
+            <input type="hidden" name="scope" value="@scope" />
+            <div class="bans-search flex-grow-1 flex-md-grow-0">
+                <i class="bi bi-search bans-search-icon"></i>
+                <input type="text"
+                       class="form-control form-control-sm ps-4"
+                       name="q"
+                       value="@q"
+                       placeholder="Търси по имейл, име или причина..." />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm bans-search-btn">
+                Търси
+            </button>
+            @if (!string.IsNullOrWhiteSpace(q))
+            {
+                <a asp-action="Bans" asp-route-scope="@scope" class="btn btn-link btn-sm bans-reset-btn text-decoration-none">
+                    Изчисти
+                </a>
+            }
+        </form>
+    </div>
+
+    @if (TempData["Info"] != null)
+    {
+        <div class="alert alert-success py-2 small mb-3">
+            @TempData["Info"]
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 small mb-3">
+            @TempData["Error"]
+        </div>
+    }
+
+    <!-- EMPTY STATE -->
+    @if (!Model.Any())
+    {
+        <div class="bans-empty text-center py-5">
+            <div class="mb-2">
+                <i class="bi bi-emoji-smile fs-1 bans-empty-icon"></i>
+            </div>
+            <p class="mb-1 fw-semibold">Няма записи за показване.</p>
+            <p class="mb-0 bans-empty-sub">
+                Няма намерени банове за избрания филтър.
+            </p>
+        </div>
+    }
+    else
+    {
+        <!-- LIST -->
+        <div class="d-flex flex-column gap-3">
+            @foreach (var ban in Model)
+            {
+                var createdLocal = ban.CreatedUtc.ToLocalTime();
+                string createdText = createdLocal.ToString("g");
+
+                string statusLabel;
+                string statusClass;
+                string typeLabel;
+                string typeClass;
+                string expiresText;
+
+                if (ban.IsRevoked)
+                {
+                    statusLabel = "Премахнат";
+                    statusClass = "badge-status revoked";
+                    typeLabel = "—";
+                    typeClass = "badge-type neutral";
+                    expiresText = "Премахнат бан";
+                }
+                else if (ban.IsPermanent)
+                {
+                    statusLabel = "Активен";
+                    statusClass = "badge-status permanent";
+                    typeLabel = "Пермабан";
+                    typeClass = "badge-type permanent";
+                    expiresText = "Без крайна дата";
+                }
+                else if (ban.ExpiresUtc.HasValue)
+                {
+                    var expLocal = ban.ExpiresUtc.Value.ToLocalTime();
+                    expiresText = expLocal.ToString("g");
+
+                    typeLabel = "Таймаут";
+                    typeClass = "badge-type timeout";
+
+                    if (ban.IsActive)
+                    {
+                        statusLabel = "Активен";
+                        statusClass = "badge-status timeout";
+                    }
+                    else
+                    {
+                        statusLabel = "Изтекъл";
+                        statusClass = "badge-status expired";
+                    }
+                }
+                else
+                {
+                    statusLabel = "Активен";
+                    statusClass = "badge-status timeout";
+                    typeLabel = "Таймаут";
+                    typeClass = "badge-type timeout";
+                    expiresText = "-";
+                }
+
+                var mainId = !string.IsNullOrEmpty(ban.UserEmail)
+                ? ban.UserEmail
+                : (!string.IsNullOrEmpty(ban.UserName) ? ban.UserName : ban.UserId);
+
+                var removeLabel = ban.IsPermanent ? "Премахни пермабан" : "Премахни таймаут";
+
+                <div class="ban-card">
+                    <!-- CARD HEADER -->
+                    <div class="d-flex justify-content-between align-items-start gap-3 ban-card-header">
+                        <div>
+                            <div class="ban-user-main">@mainId</div>
+                            <div class="ban-user-sub small">ID: @ban.UserId</div>
+                        </div>
+
+                        <div class="text-end d-flex flex-column align-items-end gap-1">
+                            <span class="@typeClass">@typeLabel</span>
+                            <span class="@statusClass">@statusLabel</span>
+                        </div>
+                    </div>
+
+                    <!-- CARD BODY -->
+                    <div class="ban-card-body mt-3">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-4">
+                                <div class="ban-label">Създаден</div>
+                                <div class="ban-value">@createdText</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="ban-label">Валиден до</div>
+                                <div class="ban-value">@expiresText</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="ban-label">Издаден от</div>
+                                <div class="ban-value">
+                                    @(string.IsNullOrWhiteSpace(ban.IssuedByEmail)
+                                                                ? "—"
+                                                                : ban.IssuedByEmail)
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+
+                        <div class="ban-reason mt-3">
+                            <div class="ban-label mb-1">Причина</div>
+                            <div class="ban-reason-box">
+                                @(string.IsNullOrWhiteSpace(ban.Reason)
+                                                        ? "Няма записана причина."
+                                                        : ban.Reason)
+                    </div>
+                </div>
+            </div>
+
+                    <!-- CARD FOOTER -->
+                    <div class="ban-card-footer mt-3 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                        <div class="d-flex flex-wrap gap-2">
+                    @if (ban.IsActive && !ban.IsRevoked)
+                            {
+                                <form asp-action="Unban" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@ban.Id" />
+                                    <button type="submit" class="btn btn-sm ban-btn-remove">
+                                        <i class="bi bi-unlock"></i> @removeLabel
+                                    </button>
+                                </form>
+                            }
+                            else if (ban.IsRevoked)
+                            {
+                                <span class="text-muted small">
+                                    Банът е премахнат. За нов бан – използвай форума.
+                                </span>
+                            }
+                        </div>
+
+                        @if (!ban.IsRevoked && !ban.IsPermanent)
+                        {
+                            <form asp-action="ChangeBanExpiry" method="post"
+                                  class="ban-extend-form d-flex flex-wrap gap-2 align-items-center">
+                                <input type="hidden" name="id" value="@ban.Id" />
+                                <input type="hidden" name="scope" value="@scope" />
+                                <input type="hidden" name="q" value="@q" />
+
+                                <div class="input-group input-group-sm ban-extend-input">
+                                    <input type="number" name="hours" class="form-control"
+                                           min="1" placeholder="+ часове" />
+                                    <span class="input-group-text">ч.</span>
+                                </div>
+                                <button type="submit" class="btn btn-sm ban-btn-extend">
+                                    <i class="bi bi-plus-circle"></i> Удължи
+                                </button>
+
+                                <button type="submit" name="makePermanent" value="true"
+                                        class="btn btn-sm ban-btn-permanent">
+                                    <i class="bi bi-infinity"></i> Перманентен
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts { }

@@ -1,5 +1,4 @@
-﻿// Services/Forum/ForumService.cs
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -227,13 +226,43 @@ namespace PlugGo.Services.Forums
 
         public async Task BanUserAsync(string userId, DateTime? expiresUtc, string reason, string byId, CancellationToken ct)
         {
+            var now = DateTime.UtcNow;
+
+            // Ако искаме таймаут, но има активен пермабан -> грешка.
+            if (expiresUtc != null)
+            {
+                var hasActivePermanent = await _db.ForumBans.AnyAsync(b =>
+                    b.UserId == userId &&
+                    !b.IsRevoked &&
+                    b.ExpiresUtc == null, ct);
+
+                if (hasActivePermanent)
+                    throw new InvalidOperationException("Потребителят има активен пермабан и не може да получи таймаут.");
+            }
+
+            // Ако това е пермабан – ревокираме всички други активни банове за потребителя.
+            if (expiresUtc == null)
+            {
+                var activeForUser = await _db.ForumBans
+                    .Where(b =>
+                        b.UserId == userId &&
+                        !b.IsRevoked &&
+                        (b.ExpiresUtc == null || b.ExpiresUtc > now))
+                    .ToListAsync(ct);
+
+                foreach (var b in activeForUser)
+                    b.IsRevoked = true;
+            }
+
             _db.ForumBans.Add(new ForumBan
             {
                 UserId = userId,
                 ExpiresUtc = expiresUtc,
                 Reason = reason,
-                IssuedById = byId
+                IssuedById = byId,
+                CreatedUtc = now
             });
+
             await _db.SaveChangesAsync(ct);
         }
 

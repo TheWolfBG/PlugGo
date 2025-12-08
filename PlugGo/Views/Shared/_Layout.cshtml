@@ -125,7 +125,14 @@
                                         <i class="bi bi-chat-dots"></i><span>Действия с форума</span>
                                     </a>
                                 </li>
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center gap-2"
+                                       asp-controller="ForumMod" asp-action="Bans">
+                                        <i class="bi bi-person-slash"></i><span>Банове / таймаути</span>
+                                    </a>
+                                </li>
                             }
+
 
                             @* --- Само за Owner: управление на роли --- *@
                             @if (isOwner)
