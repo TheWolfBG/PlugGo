@@ -11,6 +11,11 @@
     const input = document.getElementById('msgInput');
     const cancelBtn = document.getElementById('editCancelBtn');
 
+    // файлове за текущото съобщение
+    const fileInput = document.getElementById('fileInput');
+    const filePreview = document.getElementById('filePreview');
+    let pendingFiles = []; // масив от File – без дублиране
+
     const currentUserId = window.currentUserId || null;
     const role = window.currentUserRole || {};
     const isOwner = !!role.isOwner;
@@ -151,7 +156,10 @@
         t.textContent = text;
         document.body.appendChild(t);
         setTimeout(() => t.classList.add('in'), 10);
-        setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, 2500);
+        setTimeout(() => {
+            t.classList.remove('in');
+            setTimeout(() => t.remove(), 300);
+        }, 2500);
     }
 
     // правила "кой кого може да банва"
@@ -160,21 +168,17 @@
 
         const targetOwner = !!m.authorIsOwner;
         const targetAdmin = !!m.authorIsAdmin;
-        // const targetMod = !!m.authorIsForumModerator; // ако ти потрябва
 
         if (isOwner) {
-            // Owner може всички (фронтенд; в бекенда също ще го ограничим при нужда)
             return true;
         }
 
         if (isAdmin) {
-            // Админ не може да пипа Owner
             if (targetOwner) return false;
             return true;
         }
 
         if (isMod) {
-            // Модератор не може да пипа Admin или Owner
             if (targetOwner || targetAdmin) return false;
             return true;
         }
@@ -201,7 +205,6 @@
                 list.appendChild(edit);
             }
 
-            // Изтриване на съобщение – ако можем да модерираме
             if (canModerateGlobal) {
                 const del = document.createElement('div');
                 del.className = 'item danger';
@@ -259,7 +262,6 @@
             badge.className = 'msg-ban-badge ' + (isPerm ? 'permaban' : 'timeout');
             badge.textContent = isPerm ? 'PERMABAN' : 'TIMEOUT';
 
-            // tooltip текст
             let tooltip = isPerm ? 'Пермабан' : 'Таймаут';
             if (!isPerm && m.authorBanUntilUtc) {
                 try {
@@ -289,14 +291,16 @@
         const attWrap = el.querySelector('.attachments');
         if (m.attachments?.length) {
             for (const a of m.attachments) {
+                const url = `/api/forum/attachment/${a.id}`;
+
                 if (a.isImage) {
                     const img = document.createElement('img');
-                    img.src = '/' + a.path;
+                    img.src = url;
                     img.alt = a.fileName;
                     attWrap.appendChild(img);
                 } else {
                     const link = document.createElement('a');
-                    link.href = '/' + a.path;
+                    link.href = url;
                     link.textContent = a.fileName;
                     link.target = '_blank';
                     attWrap.appendChild(link);
@@ -317,6 +321,89 @@
 
     window.reloadMessages = async function () { render(await fetchMessages()); };
 
+    // ====== attachments handling (UI + без дублиране) ======
+    function syncInputFiles() {
+        if (!fileInput) return;
+        const dt = new DataTransfer();
+        pendingFiles.forEach(f => dt.items.add(f));
+        fileInput.files = dt.files;
+    }
+
+    function renderFilePreview() {
+        if (!filePreview) return;
+        filePreview.innerHTML = '';
+
+        if (!pendingFiles.length) {
+            filePreview.classList.add('is-empty');
+            return;
+        }
+
+        filePreview.classList.remove('is-empty');
+
+        pendingFiles.forEach((file, index) => {
+            const pill = document.createElement('div');
+            pill.className = 'file-pill';
+
+            const isImage = file.type.startsWith('image/');
+
+            if (isImage) {
+                const thumbWrap = document.createElement('div');
+                thumbWrap.className = 'file-pill-thumb';
+                const img = document.createElement('img');
+                thumbWrap.appendChild(img);
+                pill.appendChild(thumbWrap);
+
+                const reader = new FileReader();
+                reader.onload = e => { img.src = e.target.result; };
+                reader.readAsDataURL(file);
+            }
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'file-pill-name';
+            nameSpan.textContent = file.name;
+            pill.appendChild(nameSpan);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'file-pill-remove';
+            btn.textContent = '✕';
+            btn.title = 'Премахни';
+            btn.onclick = () => {
+                pendingFiles.splice(index, 1);
+                syncInputFiles();
+                renderFilePreview();
+            };
+            pill.appendChild(btn);
+
+            filePreview.appendChild(pill);
+        });
+    }
+
+    if (fileInput) {
+        fileInput.addEventListener('change', () => {
+            if (!fileInput.files) return;
+            const selected = Array.from(fileInput.files);
+
+            for (const f of selected) {
+                if (!f.type.startsWith('image/')) {
+                    toast(`Файлът "${f.name}" не е поддържан тип (само изображения).`);
+                    continue;
+                }
+                const exists = pendingFiles.some(p =>
+                    p.name === f.name &&
+                    p.size === f.size &&
+                    p.lastModified === f.lastModified
+                );
+                if (!exists) {
+                    pendingFiles.push(f);
+                }
+            }
+
+            syncInputFiles();
+            renderFilePreview();
+        });
+    }
+
     if (input) {
         const ar = () => {
             input.style.height = 'auto';
@@ -330,6 +417,12 @@
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
+            const hasText = !!(input && input.value.trim().length);
+            const hasFiles = !!(fileInput && fileInput.files && fileInput.files.length);
+            if (!hasText && !hasFiles) {
+                return;
+            }
+
             if (editingId) {
                 const res = await fetch('/Forum/EditMessage', {
                     method: 'POST',
@@ -341,22 +434,36 @@
                     exitEdit();
                     await window.reloadMessages();
                     scrollBottom(true);
+                } else {
+                    toast('Редакцията не беше запазена. Опитай отново.');
                 }
                 return;
             }
 
             const fd = new FormData(form);
             fd.append('topicId', topicId);
+
             const res = await fetch('/Forum/PostMessage', { method: 'POST', body: fd, cache: 'no-store' });
             if (res.ok) {
                 form.reset();
-                input.style.height = '40px';
+                pendingFiles = [];
+                syncInputFiles();
+                renderFilePreview();
+
+                if (input) {
+                    input.style.height = '40px';
+                    input.dispatchEvent(new Event('input'));
+                }
+
                 window.notifyNewPost && window.notifyNewPost();
                 await window.reloadMessages();
                 scrollBottom(true);
             } else {
-                const text = await res.text();
-                banBanner(text || 'Неуспешно изпращане.');
+                if (res.status === 403) {
+                    banBanner('Нямаш право да пишеш в момента.');
+                } else {
+                    toast('Съобщението не беше изпратено. Провери файловете и опитай пак.');
+                }
             }
         });
     }
@@ -374,13 +481,16 @@
                 lockBtn.setAttribute('data-locked', (!cur).toString());
                 lockBtn.textContent = cur ? 'Заключи' : 'Отключи';
                 toast(cur ? 'Темата е отключена.' : 'Темата е заключена.');
+            } else {
+                toast('Неуспешна промяна на състоянието на темата.');
             }
         });
     }
 
     const delTopicBtn = document.querySelector('[data-delete-topic]');
     if (delTopicBtn) {
-        delTopicBtn.addEventListener('click', async () => {
+        delTopicBtn.addEventListener('click', async (ev) => {
+            ev.preventDefault();
             const { root, close } = modal(`
         <h3 class="pg-modal__title">Изтриване на тема</h3>
         <div class="pg-modal__body">Сигурен ли си, че искаш да изтриеш темата?</div>
@@ -397,11 +507,16 @@
                 });
                 close();
                 if (res.ok) window.location.href = '/Forum';
+                else toast('Темата не беше изтрита.');
             };
         });
     }
 
     function banBanner(text) {
+        if (!form) {
+            alert(text);
+            return;
+        }
         let b = document.getElementById('banNotice');
         if (!b) {
             b = document.createElement('div');

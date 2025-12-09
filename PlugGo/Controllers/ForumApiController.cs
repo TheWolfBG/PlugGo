@@ -139,9 +139,10 @@ namespace PlugGo.Controllers
                     authorBanUntilUtc = canSeeBans && ban != null ? ban!.ExpiresUtc : null,
                     authorBanReason = canSeeBans && ban != null ? ban!.Reason : null,
 
+                    // Вместо path -> ID (ще се тегли през /api/forum/attachment/{id})
                     attachments = p.Attachments.Select(a => new
                     {
-                        path = a.StoredPath,
+                        id = a.Id,
                         fileName = a.FileName,
                         isImage = a.IsImage
                     })
@@ -149,6 +150,21 @@ namespace PlugGo.Controllers
             });
 
             return Ok(data);
+        }
+
+        // ===== Връщане на attachment от базата (изображения/файлове) =====
+        [HttpGet("attachment/{id:long}")]
+        public async Task<IActionResult> Attachment(long id)
+        {
+            var att = await _db.ForumAttachments
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+            if (att == null)
+                return NotFound();
+
+            // enableRangeProcessing дава възможност на браузъра да "скролва" по файловете (особено при големи)
+            return File(att.Data, att.ContentType, att.FileName, enableRangeProcessing: true);
         }
 
         // ===== Статус на текущия потребител (таймаут/бан) =====

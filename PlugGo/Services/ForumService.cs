@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 
 using PlugGo.Data;
@@ -16,15 +15,11 @@ namespace PlugGo.Services.Forums
     public class ForumService : IForumService
     {
         private readonly ApplicationDbContext _db;
-        private readonly IWebHostEnvironment _env;
         private readonly ILogger<ForumService> _log;
 
-        private static readonly string UploadRoot = "uploads/forum"; // относително към wwwroot
-
-        public ForumService(ApplicationDbContext db, IWebHostEnvironment env, ILogger<ForumService> log)
+        public ForumService(ApplicationDbContext db, ILogger<ForumService> log)
         {
             _db = db;
-            _env = env;
             _log = log;
         }
 
@@ -133,23 +128,17 @@ namespace PlugGo.Services.Forums
             _db.ForumPosts.Add(post);
             await _db.SaveChangesAsync(ct);
 
-            // attachments
+            // attachments -> запис в БАЗАТА, не във файловата система
             if (files != null)
             {
-                var webRoot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-                var targetDir = Path.Combine(webRoot, UploadRoot, topicId.ToString());
-                Directory.CreateDirectory(targetDir);
-
                 foreach (var f in files)
                 {
                     if (f.size <= 0) continue;
 
                     var safeName = Path.GetFileName(f.fileName);
-                    var idName = $"{Guid.NewGuid():N}_{safeName}";
-                    var full = Path.Combine(targetDir, idName);
 
-                    using (var outStream = File.Create(full))
-                        await f.stream.CopyToAsync(outStream, ct);
+                    using var ms = new MemoryStream();
+                    await f.stream.CopyToAsync(ms, ct);
 
                     var isImage = f.contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
 
@@ -157,10 +146,11 @@ namespace PlugGo.Services.Forums
                     {
                         PostId = post.Id,
                         FileName = safeName,
-                        StoredPath = Path.Combine(UploadRoot, topicId.ToString(), idName).Replace("\\", "/"),
                         ContentType = f.contentType,
                         SizeBytes = f.size,
-                        IsImage = isImage
+                        IsImage = isImage,
+                        UploadedUtc = DateTime.UtcNow,
+                        Data = ms.ToArray()
                     });
                 }
 
@@ -193,8 +183,15 @@ namespace PlugGo.Services.Forums
 
         public async Task DeletePostAsync(long postId, CancellationToken ct)
         {
-            var p = await _db.ForumPosts.Include(x => x.Topic).FirstAsync(x => x.Id == postId, ct);
+            var p = await _db.ForumPosts
+                .Include(x => x.Topic)
+                .Include(x => x.Attachments)
+                .FirstAsync(x => x.Id == postId, ct);
+
             p.IsDeleted = true;
+
+            // НЕ трием attachments отделно – остават в базата, но постът е IsDeleted = true.
+            // (ако искаш hard-delete на attachments, може да ги Remove() тук)
 
             // пресметни броя и последното време след изтриването
             var topicId = p.TopicId;

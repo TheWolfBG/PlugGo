@@ -55,13 +55,15 @@
                         <button class="pg-btn small" type="submit">Одобри</button>
                     </form>
                 }
-                <form asp-controller="ForumMod" asp-action="ToggleLock" method="post">
-                    <input type="hidden" name="id" value="@Model.Id" />
-                    <button class="pg-btn pg-ghost small" data-lock-toggle
-                            data-locked="@(Model.IsLocked.ToString().ToLower())" type="submit">
-                        @(Model.IsLocked ? "Отключи" : "Заключи")
-                    </button>
-                </form>
+
+                <!-- Заключване/отключване през AJAX (без пренасочване) -->
+                <button class="pg-btn pg-ghost small"
+                        data-lock-toggle
+                        data-id="@Model.Id"
+                        data-locked="@(Model.IsLocked.ToString().ToLower())">
+                    @(Model.IsLocked ? "Отключи" : "Заключи")
+                </button>
+
                 <form asp-controller="ForumMod" asp-action="Deleted" method="post"
                       onsubmit="return confirm('Сигурни ли сте, че искате да изтриете темата?');">
                     <input type="hidden" name="id" value="@Model.Id" />
@@ -134,11 +136,17 @@
                           stroke="currentColor" stroke-width="2" stroke-linecap="round" />
                 </svg>
             </label>
-            <input type="file" id="fileInput" name="files" multiple hidden />
+
+            <!-- само изображения, за да не чупим back-end-а с txt/doc -->
+            <input type="file" id="fileInput" name="files" multiple hidden accept="image/*" />
 
             <!-- ВАЖНО: цялата зона е кликаема -->
             <div class="composer-field" data-focus-textarea>
                 <textarea id="msgInput" name="content" rows="2" maxlength="8000" placeholder="Пиши съобщение…"></textarea>
+
+                <!-- списък на избраните файлове (мини-чипове/превюта) -->
+                <div id="filePreview" class="composer-files is-empty"></div>
+
                 <div class="counter"><span id="msgCounter">0</span> / 8000</div>
             </div>
 
@@ -180,9 +188,9 @@
         // Admin + Mod + Owner имат мод-права
         window.canModerate = @(
             (User.IsInRole(ForumRoles.Admin)
-                || User.IsInRole(ForumRoles.ForumModerator)
-                || User.IsInRole(ForumRoles.Owner))
-                .ToString().ToLower()
+                    || User.IsInRole(ForumRoles.ForumModerator)
+                    || User.IsInRole(ForumRoles.Owner))
+                    .ToString().ToLower()
         );
 
         // 1) Фокус при клик където и да е в полето

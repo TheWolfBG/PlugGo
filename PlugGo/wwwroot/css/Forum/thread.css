@@ -299,7 +299,7 @@ body {
     cursor: pointer
 }
 
-/* ВАЖНО: по-голямо поле, без бял контур, кликаема зона */
+/* по-голямо поле + визуален списък с файловете */
 .composer-field {
     position: relative;
     width: 100%;
@@ -321,7 +321,7 @@ body {
         color: var(--text);
         resize: none;
         overflow: auto;
-        padding: 10px 44px 28px 4px;
+        padding: 10px 44px 30px 4px;
         font: inherit;
     }
 
@@ -333,6 +333,58 @@ body {
     outline: none !important;
     box-shadow: none !important;
 }
+
+/* списък с избраните файлове преди изпращане */
+.composer-files {
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+    .composer-files.is-empty {
+        display: none;
+    }
+
+.file-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(12,18,32,0.95);
+    border: 1px solid var(--line);
+    font-size: .78rem;
+    color: var(--muted);
+}
+
+.file-pill-thumb img {
+    width: 24px;
+    height: 24px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+}
+
+.file-pill-name {
+    max-width: 160px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.file-pill-remove {
+    border: 0;
+    background: transparent;
+    color: #fca5a5;
+    cursor: pointer;
+    padding: 0 0 0 2px;
+    font-size: .8rem;
+}
+
+    .file-pill-remove:hover {
+        color: #fecaca;
+    }
 
 .counter {
     position: absolute;
@@ -565,8 +617,7 @@ body {
     gap: 8px;
 }
 
-/* бутони в модала – използват вече .pg-btn/.pg-btn.pg-ghost/.pg-btn.danger */
-
+/* Toast */
 .pg-toast {
     position: fixed;
     right: 18px;
@@ -588,6 +639,7 @@ body {
         opacity: 1;
         transform: translateY(0);
     }
+
 /* ===== BAN / TIMEOUT badge до името на автора ===== */
 .msg-ban-badge {
     margin-left: .5rem;

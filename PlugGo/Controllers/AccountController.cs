@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using PlugGo.Models;
+
 namespace PlugGo.Controllers
 {
     [ApiExplorerSettings(IgnoreApi = true)]
@@ -9,12 +10,16 @@ namespace PlugGo.Controllers
     {
         private readonly UserManager<IdentityUser> _userManager;
         private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly RoleManager<IdentityRole> _roleManager;
 
-        public AccountController(UserManager<IdentityUser> userManager,
-                                 SignInManager<IdentityUser> signInManager)
+        public AccountController(
+            UserManager<IdentityUser> userManager,
+            SignInManager<IdentityUser> signInManager,
+            RoleManager<IdentityRole> roleManager)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _roleManager = roleManager;
         }
 
         [HttpGet, AllowAnonymous]
@@ -54,16 +59,33 @@ namespace PlugGo.Controllers
         {
             if (!ModelState.IsValid) return View(model);
 
-            var user = new IdentityUser { UserName = model.Email, Email = model.Email, EmailConfirmed = false };
+            var user = new IdentityUser
+            {
+                UserName = model.Email,
+                Email = model.Email,
+                EmailConfirmed = false
+            };
+
             var result = await _userManager.CreateAsync(user, model.Password);
 
             if (result.Succeeded)
             {
-                // RequireConfirmedAccount = true -> do not auto sign-in
+                //  1) Създаваме ролята User ако я няма
+                if (!await _roleManager.RoleExistsAsync("User"))
+                {
+                    await _roleManager.CreateAsync(new IdentityRole("User"));
+                }
+
+                //  2) Даваме ролята User на новия потребител
+                await _userManager.AddToRoleAsync(user, "User");
+
+                //  3) Пренасочване към Login
                 return RedirectToAction(nameof(Login), new { returnUrl = model.ReturnUrl });
             }
 
-            foreach (var e in result.Errors) ModelState.AddModelError(string.Empty, e.Description);
+            foreach (var e in result.Errors)
+                ModelState.AddModelError(string.Empty, e.Description);
+
             return View(model);
         }
 

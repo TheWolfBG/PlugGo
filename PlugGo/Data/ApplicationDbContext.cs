@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using PlugGo.Models;
 using PlugGo.Models.Forum;
 
-
 namespace PlugGo.Data
 {
     public class ApplicationDbContext : IdentityDbContext
@@ -12,6 +11,7 @@ namespace PlugGo.Data
             : base(options)
         {
         }
+
         public DbSet<ChargingStation> ChargingStations { get; set; }
         public DbSet<Connector> Connectors { get; set; }
         public DbSet<Reservation> Reservations { get; set; }
@@ -25,7 +25,6 @@ namespace PlugGo.Data
         public DbSet<ForumPost> ForumPosts => Set<ForumPost>();
         public DbSet<ForumBan> ForumBans => Set<ForumBan>();
         public DbSet<ForumAttachment> ForumAttachments => Set<ForumAttachment>();
-
 
         protected override void OnModelCreating(ModelBuilder b)
         {
@@ -54,6 +53,11 @@ namespace PlugGo.Data
             b.Entity<ForumTopic>()
                 .Property(x => x.Body)
                 .HasColumnType("nvarchar(max)");
+
+            // ---- ForumAttachment.Data -> varbinary(max)
+            b.Entity<ForumAttachment>()
+                .Property(a => a.Data)
+                .HasColumnType("varbinary(max)");
         }
     }
 }
