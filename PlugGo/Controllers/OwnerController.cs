@@ -17,11 +17,12 @@ namespace PlugGo.Controllers
             _roleManager = rm;
         }
 
-        // GET: /Owner/Users?q=
-        public async Task<IActionResult> Users(string? q)
+        // GET: /Owner/Users?q=&role=
+        public async Task<IActionResult> Users(string? q, string? role)
         {
             var query = _userManager.Users.AsQueryable();
 
+            // 🔍 Търсене по email / username / id
             if (!string.IsNullOrWhiteSpace(q))
             {
                 q = q.Trim();
@@ -29,6 +30,18 @@ namespace PlugGo.Controllers
                     u.Email!.Contains(q) ||
                     u.UserName!.Contains(q) ||
                     u.Id == q);
+            }
+
+            // 🔥 Филтър по роля
+            List<string> userIdsWithRole = new();
+
+            if (!string.IsNullOrWhiteSpace(role) && role != "All")
+            {
+                if (await _roleManager.RoleExistsAsync(role))
+                {
+                    var usersInRole = await _userManager.GetUsersInRoleAsync(role);
+                    userIdsWithRole = usersInRole.Select(u => u.Id).ToList();
+                }
             }
 
             var users = await query
@@ -42,11 +55,20 @@ namespace PlugGo.Controllers
                 })
                 .ToListAsync();
 
+            if (userIdsWithRole.Count > 0)
+            {
+                users = users
+                    .Where(u => userIdsWithRole.Contains(u.Id))
+                    .ToList();
+            }
+
             // взимаме ролите за всеки user
             foreach (var u in users)
             {
                 var user = await _userManager.FindByIdAsync(u.Id);
-                u.Roles = (await _userManager.GetRolesAsync(user!)).OrderBy(r => r).ToList();
+                u.Roles = (await _userManager.GetRolesAsync(user!))
+                    .OrderBy(r => r)
+                    .ToList();
             }
 
             var allRoles = await _roleManager.Roles
@@ -55,6 +77,7 @@ namespace PlugGo.Controllers
                 .ToListAsync();
 
             ViewBag.Q = q ?? "";
+            ViewBag.Role = string.IsNullOrWhiteSpace(role) ? "All" : role;
             ViewBag.AllRoles = allRoles;
 
             // подаваме и Id на текущия Owner, за да скрием бутоните при него

@@ -248,7 +248,32 @@
         const el = tpl.content.firstElementChild.cloneNode(true);
         el.dataset.id = m.id;
 
-        el.querySelector('.author').textContent = m.authorDisplayName || 'Потребител';
+        const authorEl = el.querySelector('.author');
+        authorEl.textContent = m.authorDisplayName || 'Потребител';
+
+        // ===== BADGE за BAN / TIMEOUT – виждат го само модераторите =====
+        if (canModerateGlobal && m.authorIsBanned) {
+            const badge = document.createElement('span');
+            const isPerm = !!m.authorBanIsPermanent;
+
+            badge.className = 'msg-ban-badge ' + (isPerm ? 'permaban' : 'timeout');
+            badge.textContent = isPerm ? 'PERMABAN' : 'TIMEOUT';
+
+            // tooltip текст
+            let tooltip = isPerm ? 'Пермабан' : 'Таймаут';
+            if (!isPerm && m.authorBanUntilUtc) {
+                try {
+                    const dt = new Date(m.authorBanUntilUtc);
+                    tooltip += ' до ' + dt.toLocaleString();
+                } catch { }
+            }
+            if (m.authorBanReason) {
+                tooltip += ' – ' + m.authorBanReason;
+            }
+            badge.title = tooltip;
+
+            authorEl.appendChild(badge);
+        }
 
         const timeEl = el.querySelector('.time');
         timeEl.textContent = human(m.createdLocal);

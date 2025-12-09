@@ -588,3 +588,39 @@ body {
         opacity: 1;
         transform: translateY(0);
     }
+/* ===== BAN / TIMEOUT badge до името на автора ===== */
+.msg-ban-badge {
+    margin-left: .5rem;
+    padding: 0.08rem .6rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    cursor: default;
+    opacity: .9;
+    transition: transform .12s ease-out, box-shadow .12s ease-out, opacity .12s ease-out, background .12s ease-out, border-color .12s ease-out;
+}
+
+    .msg-ban-badge.permaban {
+        background: radial-gradient(circle at 0 0, rgba(255, 99, 132, 0.35), rgba(102, 16, 29, 0.9));
+        color: #ffe6ea;
+        border: 1px solid rgba(255, 99, 132, 0.85);
+        box-shadow: 0 0 16px rgba(255, 99, 132, 0.6);
+    }
+
+    .msg-ban-badge.timeout {
+        background: radial-gradient(circle at 0 0, rgba(255, 193, 7, 0.3), rgba(133, 100, 4, 0.9));
+        color: #fff7d6;
+        border: 1px solid rgba(255, 193, 7, 0.9);
+        box-shadow: 0 0 14px rgba(255, 193, 7, 0.55);
+    }
+
+    .msg-ban-badge:hover {
+        transform: translateY(-1px);
+        opacity: 1;
+        box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
+    }

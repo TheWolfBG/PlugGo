@@ -4,6 +4,9 @@
     var q = (string)(ViewBag.Q ?? "");
     var allRoles = ViewBag.AllRoles as List<string> ?? new List<string>();
     var currentUserId = ViewBag.CurrentUserId as string ?? "";
+    string activeRole = (string)(ViewBag.Role ?? "All");
+
+    Func<string, string> roleUrl = r => Url.Action("Users", "Owner", new { role = r, q = q })!;
 }
 
 <link rel="stylesheet" href="~/css/Admin/owner-users.css" asp-append-version="true" />
@@ -17,16 +20,45 @@
                     Виж всички потребители и управлявай техните роли в приложението.
                 </p>
             </div>
-            <div class="owner-legend mt-3 mt-md-0">
-                <span class="badge role-admin">Admin</span>
-                <span class="badge role-user">User</span>
-                <span class="badge role-owner">Owner</span>
-                <span class="badge role-forum">ForumModerator</span>
-                <span class="badge role-station">StationOwner</span>
+
+            <!-- 🔥 ФИЛТЪР ПО РОЛИ -->
+            <div class="owner-legend mt-3 mt-md-0 role-filter">
+                <a href="@roleUrl("All")"
+                   class="badge role-filter-btn @(activeRole == "All" ? "active" : "")">
+                    Всички
+                </a>
+
+                <a href="@roleUrl("Admin")"
+                   class="badge role-filter-btn role-admin @(activeRole == "Admin" ? "active" : "")">
+                    Admin
+                </a>
+
+                <a href="@roleUrl("User")"
+                   class="badge role-filter-btn role-user @(activeRole == "User" ? "active" : "")">
+                    User
+                </a>
+
+                <a href="@roleUrl("Owner")"
+                   class="badge role-filter-btn role-owner @(activeRole == "Owner" ? "active" : "")">
+                    Owner
+                </a>
+
+                <a href="@roleUrl("ForumModerator")"
+                   class="badge role-filter-btn role-forum @(activeRole == "ForumModerator" ? "active" : "")">
+                    ForumModerator
+                </a>
+
+                <a href="@roleUrl("StationOwner")"
+                   class="badge role-filter-btn role-station @(activeRole == "StationOwner" ? "active" : "")">
+                    StationOwner
+                </a>
             </div>
         </div>
 
         <form method="get" class="search-form mb-3">
+            <!-- пазим активния филтър при търсене -->
+            <input type="hidden" name="role" value="@activeRole" />
+
             <div class="input-group owner-search-group">
                 <span class="input-group-text owner-search-icon">
                     <i class="bi bi-search"></i>

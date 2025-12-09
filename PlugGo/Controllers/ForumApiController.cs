@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 using PlugGo.Infrastructure.Auth;
-using Microsoft.EntityFrameworkCore;
 using PlugGo.Services.Forums;
 
 namespace PlugGo.Controllers
@@ -19,7 +19,7 @@ namespace PlugGo.Controllers
             _svc = svc;
         }
 
-        // ===== Съобщения в тема (вече връща и authorId, роли на автора и EDIT време) =====
+        // ===== Съобщения в тема (вече връща и authorId, роли на автора, EDIT време и BAN статус) =====
         [HttpGet("topic/{id}/messages")]
         public async Task<IActionResult> Messages(int id)
         {
@@ -65,42 +65,87 @@ namespace PlugGo.Controllers
                 .OrderBy(p => p.CreatedUtc).ThenBy(p => p.Id)
                 .ToListAsync();
 
-            var data = posts.Select(p => new
+            // ==== BAN / TIMEOUT статус за авторите (виждат го само мод/админ/owner) ====
+            var canSeeBans =
+                User.IsInRole(ForumRoles.Admin) ||
+                User.IsInRole(ForumRoles.ForumModerator) ||
+                User.IsInRole(ForumRoles.Owner);
+
+            var banMap = new Dictionary<string, Models.Forum.ForumBan?>();
+            if (canSeeBans && posts.Count > 0)
             {
-                id = p.Id,
-                authorId = p.AuthorId,
+                var now = DateTime.UtcNow;
+                var authorIds = posts
+                    .Select(p => p.AuthorId)
+                    .Where(idStr => !string.IsNullOrEmpty(idStr))
+                    .Distinct()
+                    .ToList();
 
-                // роли на автора
-                authorIsOwner = ownerIds.Contains(p.AuthorId),
-                authorIsAdmin = adminIds.Contains(p.AuthorId),
-                authorIsForumModerator = modIds.Contains(p.AuthorId),
-                authorIsStaff = ownerIds.Contains(p.AuthorId) ||
-                                adminIds.Contains(p.AuthorId) ||
-                                modIds.Contains(p.AuthorId),
+                var activeBans = await _db.ForumBans
+                    .Where(b =>
+                        authorIds.Contains(b.UserId) &&
+                        !b.IsRevoked &&
+                        (b.ExpiresUtc == null || b.ExpiresUtc > now))
+                    .OrderByDescending(b => b.CreatedUtc)
+                    .ToListAsync();
 
-                rawContent = p.Content,
-                htmlContent = System.Net.WebUtility.HtmlEncode(p.Content).Replace("\n", "<br/>"),
-                authorDisplayName = p.AuthorDisplayName,
-
-                // показвай EditedUtc ако има; така stamp-ът се ъпдейтва визуално
-                createdLocal = DateTime.SpecifyKind(p.EditedUtc ?? p.CreatedUtc, DateTimeKind.Utc).ToLocalTime(),
-                edited = p.EditedUtc != null,
-
-                // Авторът може да си редактира
-                canEdit = User.Identity!.IsAuthenticated && p.AuthorId == User.GetUserId(),
-
-                // Триене: Admin, ForumModerator И Owner (бекенд-флаг, JS може да го ползва)
-                canDelete =
-                    User.IsInRole(ForumRoles.Admin) ||
-                    User.IsInRole(ForumRoles.ForumModerator) ||
-                    User.IsInRole(ForumRoles.Owner),
-
-                attachments = p.Attachments.Select(a => new
+                foreach (var b in activeBans)
                 {
-                    path = a.StoredPath,
-                    fileName = a.FileName,
-                    isImage = a.IsImage
-                })
+                    // Вземаме най-новия активен бан на потребителя
+                    if (!banMap.ContainsKey(b.UserId))
+                        banMap[b.UserId] = b;
+                }
+            }
+
+            var data = posts.Select(p =>
+            {
+                Models.Forum.ForumBan? ban = null;
+                if (canSeeBans && banMap.TryGetValue(p.AuthorId, out var found))
+                    ban = found;
+
+                return new
+                {
+                    id = p.Id,
+                    authorId = p.AuthorId,
+
+                    // роли на автора
+                    authorIsOwner = ownerIds.Contains(p.AuthorId),
+                    authorIsAdmin = adminIds.Contains(p.AuthorId),
+                    authorIsForumModerator = modIds.Contains(p.AuthorId),
+                    authorIsStaff = ownerIds.Contains(p.AuthorId) ||
+                                    adminIds.Contains(p.AuthorId) ||
+                                    modIds.Contains(p.AuthorId),
+
+                    rawContent = p.Content,
+                    htmlContent = System.Net.WebUtility.HtmlEncode(p.Content).Replace("\n", "<br/>"),
+                    authorDisplayName = p.AuthorDisplayName,
+
+                    // показвай EditedUtc ако има; така stamp-ът се ъпдейтва визуално
+                    createdLocal = DateTime.SpecifyKind(p.EditedUtc ?? p.CreatedUtc, DateTimeKind.Utc).ToLocalTime(),
+                    edited = p.EditedUtc != null,
+
+                    // Авторът може да си редактира
+                    canEdit = User.Identity!.IsAuthenticated && p.AuthorId == User.GetUserId(),
+
+                    // Триене: Admin, ForumModerator И Owner
+                    canDelete =
+                        User.IsInRole(ForumRoles.Admin) ||
+                        User.IsInRole(ForumRoles.ForumModerator) ||
+                        User.IsInRole(ForumRoles.Owner),
+
+                    // ==== BAN статус за автора – виждат го само модераторите ====
+                    authorIsBanned = canSeeBans && ban != null,
+                    authorBanIsPermanent = canSeeBans && ban != null && ban!.ExpiresUtc == null,
+                    authorBanUntilUtc = canSeeBans && ban != null ? ban!.ExpiresUtc : null,
+                    authorBanReason = canSeeBans && ban != null ? ban!.Reason : null,
+
+                    attachments = p.Attachments.Select(a => new
+                    {
+                        path = a.StoredPath,
+                        fileName = a.FileName,
+                        isImage = a.IsImage
+                    })
+                };
             });
 
             return Ok(data);
