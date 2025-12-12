@@ -191,6 +191,16 @@
         const btn = bubble.querySelector('.menu-btn');
         if (!btn || !host) return;
 
+        const isSelf = currentUserId && m.authorId === currentUserId;
+        const canBanThis = !isSelf && canBanTarget(m);
+
+        // ✅ ВАЖНО: менюто да съществува само ако има реални действия
+        const hasAnyAction = !!m.canEdit || canModerateGlobal || canBanThis;
+        if (!hasAnyAction) {
+            host.remove();
+            return;
+        }
+
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
             hideAllMenus();
@@ -205,6 +215,7 @@
                 list.appendChild(edit);
             }
 
+            // триене/мод опции — само ако има мод права
             if (canModerateGlobal) {
                 const del = document.createElement('div');
                 del.className = 'item danger';
@@ -223,9 +234,6 @@
                 list.appendChild(del);
             }
 
-            const isSelf = currentUserId && m.authorId === currentUserId;
-            const canBanThis = !isSelf && canBanTarget(m);
-
             if (canBanThis) {
                 const timeout = document.createElement('div');
                 timeout.className = 'item';
@@ -240,7 +248,11 @@
                 list.appendChild(ban);
             }
 
-            if (!list.childNodes.length) return;
+            // ако няма нищо — не показвай бутона
+            if (!list.childNodes.length) {
+                host.remove();
+                return;
+            }
 
             host.appendChild(list);
             btn.setAttribute('aria-expanded', 'true');
@@ -251,6 +263,22 @@
         const el = tpl.content.firstElementChild.cloneNode(true);
         el.dataset.id = m.id;
 
+        // ===== AVATAR =====
+        const avatarImg = el.querySelector('.avatar-img');
+        const avatarFallback = el.querySelector('.avatar-fallback');
+
+        if (avatarImg && m.authorId) {
+            avatarImg.src = `/UserProfiles/ProfilePhoto?userId=${encodeURIComponent(m.authorId)}&t=${Date.now()}`;
+            avatarImg.onload = () => {
+                avatarFallback && (avatarFallback.style.display = 'none');
+            };
+            avatarImg.onerror = () => {
+                avatarImg.remove();
+                // fallback остава видим 👤
+            };
+        }
+
+        // ===== AUTHOR =====
         const authorEl = el.querySelector('.author');
         authorEl.textContent = m.authorDisplayName || 'Потребител';
 
@@ -308,7 +336,16 @@
             }
         }
 
-        buildMenu(el.querySelector('.bubble'), m);
+        // ✅ 3 точки само ако: (моето съобщение => m.canEdit) ИЛИ (имам мод-права)
+        const menuWrap = el.querySelector('.menu');
+        const shouldShowDots = !!m.canEdit || canModerateGlobal;
+
+        if (!shouldShowDots) {
+            menuWrap && menuWrap.remove();
+        } else {
+            buildMenu(el.querySelector('.bubble'), m);
+        }
+
         return el;
     }
 

@@ -112,10 +112,17 @@
     <!-- MESSAGES -->
     <div id="messages" class="thread-body" data-last="@Model.LastPostUtc?.Ticks"></div>
 
-    <!-- MESSAGE TEMPLATE -->
     <template id="tpl-msg">
         <div class="msg" data-id="">
-            <div class="avatar" aria-hidden="true">👤</div>
+            <div class="avatar" aria-hidden="true">
+                <img class="avatar-img"
+                     src="/UserProfiles/ProfilePhoto"
+                     alt="avatar"
+                     loading="lazy"
+                     onerror="this.remove()" />
+                <span class="avatar-fallback">👤</span>
+            </div>
+
             <div class="bubble">
                 <div class="row-1">
                     <div class="author"></div>

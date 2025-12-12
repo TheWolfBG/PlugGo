@@ -720,14 +720,53 @@ namespace PlugGo.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Bio")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("CarModel")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("City")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("FullName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Language")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Phone")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreferredConnectorsCsv")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ProfilePhotoContentType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("ProfilePhotoData")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ProfilePhotoFileName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ProfilePhotoUploadedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VehicleBrand")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("VehicleModel")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("VehicleTrim")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("VehicleType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("VehicleYear")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

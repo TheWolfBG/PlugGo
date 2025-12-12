@@ -1,0 +1,387 @@
+﻿@using PlugGo.Models
+@model PlugGo.Models.UserProfile
+
+@{
+    ViewData["Title"] = "Моят профил";
+
+    var selected = (Model.PreferredConnectorsCsv ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    string email = User?.Identity?.Name ?? "";
+    bool hasPhoto = Model.ProfilePhotoData != null && Model.ProfilePhotoData.Length > 0;
+
+    var photoUrl = Url.Action("ProfilePhoto", "UserProfiles") + "?ts=" + DateTime.UtcNow.Ticks;
+
+    var currentYear = DateTime.UtcNow.Year;
+
+    // FullName: 1 дума, само букви (BG/EN), 1..10
+    var fullNamePattern = "^[A-Za-zА-Яа-я]{1,10}$";
+
+    // Phone: само цифри, точно 10 (пример 0888123456)
+    var phonePattern = "^\\d{10}$";
+
+    // Bio: до 200 знака
+    var bioMaxLen = 200;
+
+    // VehicleTrim: до 30 знака
+    var trimMaxLen = 30;
+}
+
+<link rel="stylesheet" href="~/css/UserProfiles/my-profile.css" asp-append-version="true" />
+
+<div class="pg-prof container">
+    <div class="pg-prof__header">
+        <div class="pg-prof__title">
+            <span class="dot"></span>
+            <div>
+                <h1>Моят профил</h1>
+                <div class="sub">Попълни информация за теб и автомобила ти – PlugGo ще стане по-умен 🔥</div>
+            </div>
+        </div>
+
+        <div class="pg-prof__actions">
+            <!-- ОСТАВА САМО ТОЗИ БУТОН (записва целия form) -->
+            <button form="profileForm" type="submit" class="pgp-btn pgp-btn--save">
+                <i class="bi bi-check2-circle"></i> Запази
+            </button>
+        </div>
+    </div>
+
+    @if (TempData["Info"] != null)
+    {
+        <div class="pgp-toast" id="pgpToast">
+            <i class="bi bi-check2"></i>
+            <span>@TempData["Info"]</span>
+            <button type="button" class="x" aria-label="Close" onclick="document.getElementById('pgpToast')?.remove()">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    }
+
+    <form id="profileForm" method="post" asp-action="MyProfile" class="pgp-grid" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" name="removePhoto" id="removePhoto" value="false" />
+
+        <!-- ===================== -->
+        <!-- 1) Основна информация -->
+        <!-- ===================== -->
+        <section class="pgp-card">
+            <div class="pgp-card__head">
+                <div class="icon"><i class="bi bi-person-badge"></i></div>
+                <div>
+                    <div class="ttl">Основна информация</div>
+                    <div class="desc">Кратко и чисто – без излишни лични данни.</div>
+                </div>
+            </div>
+
+            <!-- Профилна снимка -->
+            <div class="pgp-photo">
+                <div class="pgp-photo__avatar @(hasPhoto ? "" : "is-empty")" id="avatarBox">
+                    <!-- Fallback "човече" (показва се когато няма снимка) -->
+                    <div class="pgp-photo__fallback" aria-hidden="true">
+                        <i class="bi bi-person-circle"></i>
+                    </div>
+
+                    <!-- Ако има снимка -> зареждаме реалната,_toggle-3 -->
+                    <img id="profileImg"
+                         src="@(hasPhoto? photoUrl : "")"
+                         alt=""
+                         loading="lazy" />
+
+                    <span class="pgp-photo__ring"></span>
+                </div>
+
+                <div class="pgp-photo__meta">
+                    <div class="pgp-photo__title">
+                        <i class="bi bi-image"></i> Профилна снимка (по избор)
+                    </div>
+
+                    <div class="pgp-photo__sub">
+                        PNG / JPG / WebP • максимум 2MB
+                    </div>
+
+                    <div class="pgp-photo__actions">
+                        <label class="pgp-btn pgp-btn--ghost pgp-btn--upload" for="profilePhoto">
+                            <i class="bi bi-upload"></i> Качи снимка
+                        </label>
+
+                        <button type="button"
+                                class="pgp-btn pgp-btn--ghost pgp-btn--remove @(hasPhoto ? "" : "is-disabled")"
+                                id="removePhotoBtn"
+                                @(hasPhoto ? "" : "disabled")>
+                            <i class="bi bi-trash3"></i> Премахни
+                        </button>
+
+                        <input id="profilePhoto" name="profilePhoto" type="file" accept="image/*" class="pgp-photo__file" />
+                    </div>
+
+                    <div class="pgp-photo__fileinfo" id="photoInfo">Няма избран файл.</div>
+                </div>
+            </div>
+
+            <div class="pgp-fields">
+                <div class="pgp-field">
+                    <label>Имейл (read-only)</label>
+                    <div class="pgp-input pgp-input--readonly">
+                        <i class="bi bi-envelope"></i>
+                        <input value="@email" readonly />
+                    </div>
+                </div>
+
+                <div class="pgp-field">
+                    <label>Показвано име / Име</label>
+                    <div class="pgp-input">
+                        <i class="bi bi-person"></i>
+                        <input asp-for="FullName"
+                               placeholder="Напр. Teodor"
+                               maxlength="10"
+                               pattern="@fullNamePattern"
+                               title="Само 1 дума, само букви (BG/EN), до 10 знака."
+                               autocomplete="name"
+                               inputmode="text"
+                               oninput="this.value=this.value.replace(/[^A-Za-zА-Яа-я]/g,'').slice(0,10);" />
+                    </div>
+                    <span asp-validation-for="FullName" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field">
+                    <label>Телефон (по избор)</label>
+                    <div class="pgp-input">
+                        <i class="bi bi-telephone"></i>
+                        <input asp-for="Phone"
+                               placeholder="Напр. 0888123456"
+                               maxlength="10"
+                               pattern="@phonePattern"
+                               title="Само цифри, точно 10 цифри (пример: 0888123456)."
+                               inputmode="numeric"
+                               autocomplete="tel"
+                               oninput="this.value=this.value.replace(/\D/g,'').slice(0,10);" />
+                    </div>
+                    <span asp-validation-for="Phone" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field">
+                    <label>Град / населено място (по избор)</label>
+                    <div class="pgp-input">
+                        <i class="bi bi-geo-alt"></i>
+                        <input asp-for="City" placeholder="Напр. Бургас" maxlength="40" />
+                    </div>
+                    <span asp-validation-for="City" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field">
+                    <label>Език</label>
+                    <div class="pgp-input pgp-select">
+                        <i class="bi bi-translate"></i>
+                        <select asp-for="Language">
+                            <option value="bg">BG</option>
+                            <option value="en">EN</option>
+                        </select>
+                    </div>
+                    <span asp-validation-for="Language" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field pgp-field--wide">
+                    <label>Кратко описание / био (по избор)</label>
+                    <div class="pgp-input pgp-input--area">
+                        <i class="bi bi-card-text"></i>
+                        <textarea asp-for="Bio"
+                                  rows="4"
+                                  maxlength="@bioMaxLen"
+                                  placeholder="Напр. Карам електромобил от 2 години, основно градско."
+                                  oninput="this.value=this.value.slice(0,@bioMaxLen);"></textarea>
+                    </div>
+                    <div class="pgp-counter">
+                        <span id="bioCount">0</span>/<span>@bioMaxLen</span>
+                    </div>
+                    <span asp-validation-for="Bio" class="pgp-val"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== -->
+        <!-- 2) Моето превозно средство -->
+        <!-- ===================== -->
+        <section class="pgp-card">
+            <div class="pgp-card__head">
+                <div class="icon"><i class="bi bi-car-front"></i></div>
+                <div>
+                    <div class="ttl">Моето превозно средство</div>
+                    <div class="desc">Тук PlugGo става “умен” – за по-точно търсене и препоръки.</div>
+                </div>
+            </div>
+
+            <div class="pgp-fields">
+                <div class="pgp-field">
+                    <label>Тип</label>
+                    <div class="pgp-input pgp-select">
+                        <i class="bi bi-lightning-charge"></i>
+                        <select asp-for="VehicleType">
+                            <option value="">— избери —</option>
+                            <option value="EV">Електромобил</option>
+                            <option value="PHEV">Plug-in хибрид</option>
+                            <option value="Hybrid">Хибрид</option>
+                        </select>
+                    </div>
+                    <span asp-validation-for="VehicleType" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field">
+                    <label>Марка</label>
+                    <div class="pgp-input">
+                        <i class="bi bi-tag"></i>
+                        <input asp-for="VehicleBrand" placeholder="Напр. Tesla / Peugeot / VW" maxlength="20" />
+                    </div>
+                    <span asp-validation-for="VehicleBrand" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field">
+                    <label>Модел</label>
+                    <div class="pgp-input">
+                        <i class="bi bi-badge-cc"></i>
+                        <input asp-for="VehicleModel" placeholder="Напр. Model 3 / e-208 / ID.4" maxlength="25" />
+                    </div>
+                    <span asp-validation-for="VehicleModel" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field">
+                    <label>Година</label>
+                    <div class="pgp-input">
+                        <i class="bi bi-calendar3"></i>
+                        <input asp-for="VehicleYear"
+                               type="number"
+                               min="1950"
+                               max="@currentYear"
+                               placeholder="Напр. 2020" />
+                    </div>
+                    <span asp-validation-for="VehicleYear" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field pgp-field--wide">
+                    <label>Версия / ниво на оборудване (по избор)</label>
+                    <div class="pgp-input">
+                        <i class="bi bi-stars"></i>
+                        <input asp-for="VehicleTrim"
+                               placeholder="Напр. GT / Long Range / Premium"
+                               maxlength="@trimMaxLen"
+                               oninput="this.value=this.value.slice(0,@trimMaxLen);" />
+                    </div>
+                    <span asp-validation-for="VehicleTrim" class="pgp-val"></span>
+                </div>
+
+                <div class="pgp-field pgp-field--wide">
+                    <label>Конектори (избери)</label>
+
+                    <div class="pgp-connectors">
+                        @{
+                            var all = Enum.GetNames(typeof(PlugGo.Models.ConnectorType));
+                            foreach (var name in all)
+                            {
+                                var isChecked = selected.Contains(name);
+                                <label class="pgp-chip">
+                                    <input type="checkbox" name="connectors" value="@name" @(isChecked ? "checked" : "") />
+                                    <span class="pill">
+                                        <i class="bi bi-plug"></i> @name
+                                    </span>
+                                </label>
+                            }
+                        }
+                    </div>
+
+                    <div class="pgp-hint">
+                        <i class="bi bi-info-circle"></i>
+                        Тези конектори се записват към профила ти и ще се ползват за филтри/препоръки.
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="pgp-footer">
+                <a class="pgp-btn pgp-btn--ghost" asp-controller="Home" asp-action="Index">
+                    <i class="bi bi-arrow-left"></i> Назад
+                </a>
+            </div>
+        </section>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // Toast auto-hide
+            const t = document.getElementById('pgpToast');
+            if (t) {
+                setTimeout(() => { try { t.classList.add('hide'); } catch (e) { } }, 2800);
+                setTimeout(() => { try { t.remove(); } catch (e) { } }, 3400);
+            }
+
+            // Bio counter
+            const bio = document.querySelector('textarea[name="Bio"]');
+            const bioCount = document.getElementById('bioCount');
+            if (bio && bioCount) {
+                const updateBio = () => bioCount.textContent = (bio.value || "").length.toString();
+                bio.addEventListener('input', updateBio);
+                updateBio();
+            }
+
+            // Photo upload/preview/remove + fallback
+            const file = document.getElementById('profilePhoto');
+            const img = document.getElementById('profileImg');
+            const info = document.getElementById('photoInfo');
+            const removeBtn = document.getElementById('removePhotoBtn');
+            const removeFlag = document.getElementById('removePhoto');
+            const avatarBox = document.getElementById('avatarBox');
+
+            if (!file || !img || !info || !removeBtn || !removeFlag || !avatarBox) return;
+
+            // ако изображението не се зареди (по някаква причина) -> показваме fallback
+            img.addEventListener('error', () => {
+                avatarBox.classList.add('is-empty');
+                img.removeAttribute('src');
+                removeBtn.disabled = true;
+                removeBtn.classList.add('is-disabled');
+            });
+
+            file.addEventListener('change', function () {
+                removeFlag.value = "false";
+
+                const f = file.files && file.files.length ? file.files[0] : null;
+                if (!f) {
+                    info.textContent = "Няма избран файл.";
+                    return;
+                }
+
+                info.textContent = `${f.name} • ${(f.size / 1024).toFixed(0)} KB`;
+
+                if (f.type && f.type.startsWith("image/")) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        if (e && e.target && e.target.result) {
+                            img.src = e.target.result;
+                            avatarBox.classList.remove('is-empty');
+
+                            removeBtn.disabled = false;
+                            removeBtn.classList.remove('is-disabled');
+                        }
+                    };
+                    reader.readAsDataURL(f);
+                }
+            });
+
+            removeBtn.addEventListener('click', function () {
+                removeFlag.value = "true";
+                file.value = "";
+                info.textContent = "Снимката ще бъде премахната при запазване.";
+
+                removeBtn.disabled = true;
+                removeBtn.classList.add('is-disabled');
+
+                // показваме човечето веднага
+                avatarBox.classList.add('is-empty');
+                img.removeAttribute('src');
+            });
+        })();
+    </script>
+}

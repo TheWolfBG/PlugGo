@@ -319,3 +319,13 @@
     box-shadow: 0 0 0 2px rgba(0,0,0,.18), 0 8px 18px rgba(239,68,68,.25);
     letter-spacing: .2px;
 }
+
+/*  НОВО: Avatar в navbar-а (ако има качена снимка) */
+.pg-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    object-fit: cover;
+    border: 1px solid rgba(255,255,255,.18);
+    box-shadow: 0 0 0 2px rgba(0,0,0,.18), 0 10px 22px rgba(24,224,181,.12);
+}

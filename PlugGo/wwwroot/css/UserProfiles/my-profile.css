@@ -1,0 +1,488 @@
+﻿/* My Profile – PlugGo premium neon glass (separate file) */
+:root {
+    --pgp-bg: #0c1420;
+    --pgp-panel: #0f1b2b;
+    --pgp-panel2: #142235;
+    --pgp-text: #d6e2f1;
+    --pgp-muted: #8ea4bf;
+    --pgp-line: rgba(255,255,255,.08);
+    --pgp-accent: #2fe4c9;
+    --pgp-accent2: #59a9ff;
+    --pgp-shadow: 0 14px 40px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.25);
+}
+
+.pg-prof {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 18px 20px;
+    color: var(--pgp-text);
+}
+
+.pg-prof__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.pg-prof__title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+    .pg-prof__title .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, var(--pgp-accent), var(--pgp-accent2));
+        box-shadow: 0 0 18px rgba(47,228,201,.6);
+    }
+
+    .pg-prof__title h1 {
+        margin: 0;
+        font-weight: 900;
+        letter-spacing: .2px;
+        background: linear-gradient(90deg, #9be7ff, #b6ffd7);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    .pg-prof__title .sub {
+        margin-top: 2px;
+        color: var(--pgp-muted);
+        font-size: .95rem;
+    }
+
+.pgp-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+
+.pgp-card {
+    border: 1px solid var(--pgp-line);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+    box-shadow: var(--pgp-shadow);
+    padding: 16px;
+    overflow: hidden;
+    position: relative;
+}
+
+    .pgp-card::before {
+        content: "";
+        position: absolute;
+        inset: -40%;
+        background: radial-gradient(closest-side, rgba(47,228,201,.10), transparent 65%);
+        opacity: .35;
+        pointer-events: none;
+        transform: translateX(-18%);
+    }
+
+.pgp-card__head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+    position: relative;
+}
+
+    .pgp-card__head .icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        color: #061b22;
+        background: linear-gradient(90deg, var(--pgp-accent), var(--pgp-accent2));
+        box-shadow: 0 10px 24px rgba(47,228,201,.20);
+        flex: 0 0 auto;
+    }
+
+    .pgp-card__head .ttl {
+        font-weight: 900;
+        letter-spacing: .2px;
+    }
+
+    .pgp-card__head .desc {
+        color: var(--pgp-muted);
+        font-size: .93rem;
+        margin-top: 2px;
+    }
+
+/* PHOTO BLOCK */
+.pgp-photo {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 0 6px;
+    margin-bottom: 10px;
+    position: relative;
+}
+
+.pgp-photo__avatar {
+    width: 92px;
+    height: 92px;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.10);
+    background: rgba(15,27,43,.65);
+    box-shadow: 0 14px 32px rgba(0,0,0,.35);
+    position: relative;
+    display: grid;
+    place-items: center;
+}
+
+/* fallback “човече” */
+.pgp-photo__fallback {
+    position: absolute;
+    inset: 0;
+    display: none;
+    place-items: center;
+    color: var(--pgp-muted);
+    background: rgba(15,27,43,.35);
+    z-index: 2;
+}
+
+    .pgp-photo__fallback i {
+        font-size: 3.2rem;
+        line-height: 1;
+        opacity: .95;
+    }
+
+/* когато няма снимка */
+.pgp-photo__avatar.is-empty .pgp-photo__fallback {
+    display: grid;
+}
+
+.pgp-photo__avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform: scale(1.01);
+    z-index: 1;
+}
+
+/* ако е празно - не искаме “празен img” да пречи */
+.pgp-photo__avatar.is-empty img {
+    display: none;
+}
+
+.pgp-photo__ring {
+    position: absolute;
+    inset: -2px;
+    border-radius: 24px;
+    border: 2px solid rgba(47,228,201,.18);
+    box-shadow: 0 0 0 4px rgba(47,228,201,.06);
+    pointer-events: none;
+    z-index: 3;
+}
+
+.pgp-photo__title {
+    font-weight: 900;
+    letter-spacing: .2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+    .pgp-photo__title i {
+        color: var(--pgp-accent2);
+    }
+
+.pgp-photo__sub {
+    color: var(--pgp-muted);
+    font-size: .92rem;
+    margin-top: 3px;
+}
+
+.pgp-photo__actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+
+.pgp-photo__file {
+    display: none;
+}
+
+.pgp-photo__fileinfo {
+    margin-top: 8px;
+    color: var(--pgp-muted);
+    font-size: .9rem;
+    opacity: .95;
+}
+
+/* Upload/remove button tweaks */
+.pgp-btn--upload i {
+    color: var(--pgp-accent);
+}
+
+.pgp-btn--remove i {
+    color: #ff6b6b;
+}
+
+.pgp-btn--remove.is-disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.pgp-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    position: relative;
+}
+
+.pgp-field label {
+    display: block;
+    color: var(--pgp-muted);
+    font-size: .88rem;
+    margin-bottom: 6px;
+}
+
+.pgp-field--wide {
+    grid-column: 1 / -1;
+}
+
+.pgp-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(15,27,43,.75);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 10px 12px;
+    transition: border-color .15s, box-shadow .15s, transform .08s;
+}
+
+    .pgp-input i {
+        color: var(--pgp-muted);
+    }
+
+    .pgp-input input,
+    .pgp-input select,
+    .pgp-input textarea {
+        width: 100%;
+        background: transparent;
+        border: 0;
+        outline: 0;
+        color: var(--pgp-text);
+    }
+
+/* ======= SELECT FIX (език + тип автомобил) ======= */
+.pgp-select select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    padding-right: 10px;
+    cursor: pointer;
+}
+
+    .pgp-select select:focus {
+        outline: none;
+        box-shadow: none;
+    }
+
+    .pgp-select select::-ms-expand {
+        display: none;
+    }
+
+    /* цветове на опциите (dropdown) */
+    .pgp-select select option {
+        background: var(--pgp-panel);
+        color: var(--pgp-text);
+    }
+
+/* textarea */
+.pgp-input textarea {
+    resize: vertical;
+    min-height: 90px;
+}
+
+.pgp-input:focus-within {
+    border-color: rgba(47,228,201,.45);
+    box-shadow: 0 0 0 3px rgba(47,228,201,.12);
+}
+
+.pgp-input--readonly {
+    opacity: .9;
+    background: rgba(15,27,43,.55);
+}
+
+.pgp-input--area {
+    align-items: flex-start;
+}
+
+/* Bio counter + validation */
+.pgp-counter {
+    margin-top: 6px;
+    color: var(--pgp-muted);
+    font-size: .86rem;
+    text-align: right;
+    opacity: .95;
+}
+
+.pgp-val {
+    display: block;
+    margin-top: 6px;
+    color: #ff8a8a;
+    font-size: .86rem;
+}
+
+/* Connectors chips */
+.pgp-connectors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 0 2px;
+}
+
+.pgp-chip input {
+    display: none;
+}
+
+.pgp-chip .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.10);
+    background: rgba(15,27,43,.75);
+    color: var(--pgp-muted);
+    cursor: pointer;
+    transition: .15s;
+}
+
+    .pgp-chip .pill i {
+        color: var(--pgp-accent2);
+    }
+
+.pgp-chip input:checked + .pill {
+    color: #06202a;
+    background: linear-gradient(90deg, var(--pgp-accent), var(--pgp-accent2));
+    border-color: rgba(47,228,201,.55);
+    box-shadow: 0 10px 24px rgba(47,228,201,.18);
+}
+
+.pgp-hint {
+    margin-top: 8px;
+    color: var(--pgp-muted);
+    font-size: .9rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: .95;
+}
+
+/* Footer buttons */
+.pgp-footer {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+    position: relative;
+}
+
+.pgp-btn {
+    border: 0;
+    cursor: pointer;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: transform .08s, box-shadow .18s, filter .18s;
+}
+
+.pgp-btn--save {
+    background: linear-gradient(90deg, var(--pgp-accent), var(--pgp-accent2));
+    color: #06202a;
+    box-shadow: 0 12px 28px rgba(47,228,201,.18);
+}
+
+    .pgp-btn--save:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.03);
+    }
+
+.pgp-btn--ghost {
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+    border: 1px solid rgba(47,228,201,.22);
+    color: var(--pgp-text);
+    box-shadow: 0 10px 26px rgba(0,0,0,.25);
+}
+
+    .pgp-btn--ghost:hover {
+        transform: translateY(-1px);
+        border-color: rgba(47,228,201,.55);
+    }
+
+/* Toast */
+.pgp-toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(47,228,201,.25);
+    background: rgba(15,27,43,.85);
+    box-shadow: var(--pgp-shadow);
+    margin: 10px 0 14px;
+    position: relative;
+}
+
+    .pgp-toast i {
+        color: var(--pgp-accent);
+        font-size: 1.1rem;
+    }
+
+    .pgp-toast .x {
+        margin-left: auto;
+        background: transparent;
+        border: 0;
+        color: var(--pgp-muted);
+        padding: 6px 8px;
+        border-radius: 10px;
+    }
+
+        .pgp-toast .x:hover {
+            background: rgba(255,255,255,.06);
+            color: var(--pgp-text);
+        }
+
+    .pgp-toast.hide {
+        opacity: 0;
+        transform: translateY(-4px);
+        transition: .25s;
+    }
+
+@media (min-width: 900px) {
+    .pgp-fields {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .pgp-photo {
+        grid-template-columns: 110px 1fr;
+    }
+
+    .pgp-photo__avatar {
+        width: 110px;
+        height: 110px;
+        border-radius: 26px;
+    }
+
+    .pgp-photo__ring {
+        border-radius: 28px;
+    }
+}
