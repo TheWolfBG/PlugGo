@@ -113,6 +113,7 @@
     border-radius: 10px;
     box-shadow: 0 12px 32px rgba(0,0,0,.6);
 }
+
 /* ====== Fancy dropdown toggles (Data + Admin) ====== */
 .pg-dd-toggle {
     position: relative;
@@ -203,6 +204,7 @@
     .pg-links > li:last-child {
         margin-right: 0;
     }
+
 /* ===== Home logo button – final large version ===== */
 .pg-logo-home {
     display: flex;
@@ -259,6 +261,7 @@
         height: 44px;
     }
 }
+
 .pg-req-badge {
     display: inline-flex;
     align-items: center;
@@ -275,5 +278,44 @@
     box-shadow: 0 0 0 2px rgba(255,255,255,.08), 0 4px 14px rgba(34,211,238,.35);
 }
 
+.pg-link--forum {
+    position: relative;
+    border: 1px solid rgba(34,211,238,.18);
+}
 
+    .pg-link--forum:hover {
+        border-color: rgba(34,211,238,.55);
+        box-shadow: 0 10px 28px rgba(34,211,238,.18);
+    }
 
+    .pg-link--forum::before {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: 12px;
+        opacity: 0;
+        pointer-events: none;
+        background: radial-gradient(60% 120% at 30% 0%, rgba(34,211,238,.25), transparent 60%);
+        transition: opacity .2s ease;
+    }
+
+    .pg-link--forum:hover::before {
+        opacity: 1;
+    }
+
+.pg-dd-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #fff;
+    background: linear-gradient(135deg, #ef4444, #f97316);
+    box-shadow: 0 0 0 2px rgba(0,0,0,.18), 0 8px 18px rgba(239,68,68,.25);
+    letter-spacing: .2px;
+}

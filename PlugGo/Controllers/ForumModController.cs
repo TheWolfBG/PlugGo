@@ -61,6 +61,18 @@ namespace PlugGo.Controllers
             return View(pending);
         }
 
+        // ✅ НОВО: брояч на чакащите теми (за badge в менюто)
+        [HttpGet]
+        public async Task<IActionResult> PendingTopicsCount()
+        {
+            var count = await _db.ForumTopics
+                .AsNoTracking()
+                .Where(t => !t.IsApproved && !t.IsDeleted)
+                .CountAsync();
+
+            return Json(new { count });
+        }
+
         // =========================
         // АРХИВ НА ИЗТРИТИТЕ ТЕМИ
         // =========================
@@ -285,7 +297,6 @@ namespace PlugGo.Controllers
 
             await _db.SaveChangesAsync();
             TempData["Info"] = "Банът беше обновен успешно.";
-
             return RedirectToAction(nameof(Bans), new { scope, q });
         }
     }

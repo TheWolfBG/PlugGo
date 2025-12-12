@@ -158,5 +158,25 @@ namespace PlugGo.Controllers
             var p = await _svc.EditPostAsync(id, User.GetUserId(), content, CancellationToken.None);
             return p == null ? Forbid() : Ok();
         }
+        [Authorize]
+        public async Task<IActionResult> MyTopics()
+        {
+            var userId = User.GetUserId();
+
+            // Взимаме ВСИЧКИ теми на потребителя (вкл. неодобрени/изтрити)
+            var (topics, _) = await _svc.GetTopicsAsync(
+                q: null,
+                page: 1,
+                pageSize: 200,
+                includePending: true,
+                CancellationToken.None);
+
+            var mine = topics
+                .Where(t => t.AuthorId == userId)
+                .OrderByDescending(t => t.CreatedUtc)
+                .ToList();
+
+            return View(mine);
+        }
     }
 }

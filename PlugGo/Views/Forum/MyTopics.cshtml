@@ -1,0 +1,86 @@
+﻿@model IEnumerable<PlugGo.Models.Forum.ForumTopic>
+
+@{
+    ViewData["Title"] = "Моите теми";
+}
+
+<link rel="stylesheet" href="~/css/Forum/my-topics.css" asp-append-version="true" />
+
+<div class="container forum-requests">
+    <h1 class="page-title">
+        <i class="bi bi-chat-square-text"></i>
+        Моите теми
+    </h1>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-box">
+            <div class="emoji">💬</div>
+            <h3>Все още нямаш създадени теми</h3>
+            <p>Създай първата си тема и тя ще се появи тук.</p>
+            <a asp-action="Create" class="pg-btn">
+                <i class="bi bi-plus-lg"></i> Нова тема
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="requests-table">
+            <div class="table-head">
+                <div>Заглавие</div>
+                <div>Дата</div>
+                <div>Статус</div>
+                <div>Действие</div>
+            </div>
+
+            @foreach (var t in Model)
+            {
+                string statusText;
+                string statusClass;
+
+                if (t.IsDeleted)
+                {
+                    statusText = "Отхвърлена";
+                    statusClass = "rejected";
+                }
+                else if (!t.IsApproved)
+                {
+                    statusText = "Чака одобрение";
+                    statusClass = "pending";
+                }
+                else if (t.IsLocked)
+                {
+                    statusText = "Заключена";
+                    statusClass = "locked";
+                }
+                else
+                {
+                    statusText = "Одобрена";
+                    statusClass = "approved";
+                }
+
+                <div class="table-row">
+                    <div class="title">
+                        @t.Title
+                    </div>
+
+                    <div class="date">
+                        @t.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                    </div>
+
+                    <div>
+                        <span class="status @statusClass">@statusText</span>
+                    </div>
+
+                    <div>
+                        <a asp-action="Details"
+                           asp-route-id="@t.Id"
+                           class="view-link">
+                            Виж
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

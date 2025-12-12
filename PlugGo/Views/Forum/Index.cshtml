@@ -1,46 +1,76 @@
 ﻿@using PlugGo.Infrastructure.Auth
 @model IEnumerable<PlugGo.Models.Forum.ForumTopic>
+
 @{
     ViewData["Title"] = "Форум";
     string q = ViewBag.Query as string ?? "";
+
+    bool canModerate =
+        User.IsInRole(ForumRoles.Admin) ||
+        User.IsInRole(ForumRoles.ForumModerator) ||
+        User.IsInRole(ForumRoles.Owner);
+
+    bool isMyTopics =
+        string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "MyTopics", StringComparison.OrdinalIgnoreCase);
 }
 
 <link rel="stylesheet" href="~/css/Forum/forum-index.css" asp-append-version="true" />
 
 <div class="forum-wrap container">
     <header class="forum-header">
-        <div class="forum-title">
-            <span class="dot"></span>
-            <h1>Форум</h1>
-        </div>
 
-        <div class="forum-actions">
-            <form method="get" class="forum-search" autocomplete="off">
-                <i class="bi bi-search"></i>
-                <input name="q" value="@q" placeholder="Търси теми или коментари…" />
-                @if (!string.IsNullOrWhiteSpace(q))
+        <!-- ROW 1: Title + Actions -->
+        <div class="forum-head-row">
+            <div class="forum-title">
+                <span class="dot"></span>
+                <h1>Форум</h1>
+            </div>
+
+            <div class="forum-actions">
+                <form method="get" class="forum-search" autocomplete="off">
+                    <i class="bi bi-search"></i>
+                    <input name="q" value="@q" placeholder="Търси теми или коментари…" />
+                    @if (!string.IsNullOrWhiteSpace(q))
+                    {
+                        <a class="clear" href="@Url.Action("Index", "Forum")" title="Изчисти">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    }
+                    <button class="pg-btn" type="submit">Търси</button>
+                </form>
+
+                @if (User.Identity?.IsAuthenticated ?? false)
                 {
-                    <a class="clear" href="@Url.Action("Index", "Forum")" title="Изчисти">
-                        <i class="bi bi-x-lg"></i>
+                    <a class="pg-btn pg-btn--ghost pg-btn--mytopics @(isMyTopics ? "is-active" : "")"
+                       asp-controller="Forum" asp-action="MyTopics">
+                        <i class="bi bi-person-lines-fill"></i> Моите теми
+                    </a>
+
+                    <a class="pg-btn add-topic" asp-action="Create">
+                        <i class="bi bi-plus-lg"></i> Нова тема
                     </a>
                 }
-                <button class="pg-btn" type="submit">Търси</button>
-            </form>
-
-            @if (User.Identity?.IsAuthenticated ?? false)
-            {
-                <a class="pg-btn add-topic" asp-action="Create">
-                    <i class="bi bi-plus-lg"></i> Нова тема
-                </a>
-            }
+            </div>
         </div>
 
-        <div class="forum-filters" role="tablist" aria-label="Филтър">
-            <button class="chip is-active" data-filter="all"><i class="bi bi-grid"></i> Всички</button>
-            <button class="chip" data-filter="approved"><i class="bi bi-check2-circle"></i> Одобрени</button>
-            <button class="chip" data-filter="pending"><i class="bi bi-hourglass-split"></i> Чакащи</button>
-            <button class="chip" data-filter="locked"><i class="bi bi-lock"></i> Заключени</button>
-        </div>
+        <!-- ROW 2: Filters (only for moderators) -->
+        @if (canModerate)
+        {
+            <div class="forum-filters" role="tablist" aria-label="Филтър">
+                <button class="chip is-active" data-filter="all">
+                    <i class="bi bi-grid"></i> Всички
+                </button>
+                <button class="chip" data-filter="approved">
+                    <i class="bi bi-check2-circle"></i> Одобрени
+                </button>
+                <button class="chip" data-filter="pending">
+                    <i class="bi bi-hourglass-split"></i> Чакащи
+                </button>
+                <button class="chip" data-filter="locked">
+                    <i class="bi bi-lock"></i> Заключени
+                </button>
+            </div>
+        }
     </header>
 
     <section id="topics" class="topics-grid">
@@ -51,14 +81,16 @@
             !t.IsApproved ? "pending" :
             t.IsLocked ? "locked" : "approved";
 
-            // ➜ ВИНАГИ имаме източник за "последно": LastPostUtc или CreatedUtc
             var last = t.LastPostUtc ?? t.CreatedUtc;
             var lastUtc = DateTime.SpecifyKind(last, DateTimeKind.Utc).ToUniversalTime();
             var lastIso = lastUtc.ToString("o");
 
-            <a class="topic-card" asp-action="Details" asp-route-id="@t.Id"
+            <a class="topic-card"
+               asp-action="Details"
+               asp-route-id="@t.Id"
                data-status="@status"
                data-title="@t.Title.ToLowerInvariant()">
+
                 <div class="topic-card__left">
                     <div class="topic-card__title">@t.Title</div>
 
@@ -72,10 +104,7 @@
                             създадена @t.CreatedUtc.ToLocalTime().ToString("g")
                         </time>
                         <span class="dot-sep">•</span>
-
-                        <!-- ➜ данните за JS винаги са UTC ISO8601 -->
-                        <span class="ago js-last"
-                              data-utc="@lastIso">
+                        <span class="ago js-last" data-utc="@lastIso">
                             последно преди @HumanizeTimeUtc(lastUtc)
                         </span>
                     </div>
@@ -83,11 +112,15 @@
                     <div class="topic-card__tags">
                         @if (!t.IsApproved)
                         {
-                            <span class="tag tag--pending"><i class="bi bi-hourglass-split"></i> Чака одобрение</span>
+                            <span class="tag tag--pending">
+                                <i class="bi bi-hourglass-split"></i> Чака одобрение
+                            </span>
                         }
                         @if (t.IsLocked)
                         {
-                            <span class="tag tag--locked"><i class="bi bi-lock"></i> Заключена</span>
+                            <span class="tag tag--locked">
+                                <i class="bi bi-lock"></i> Заключена
+                            </span>
                         }
                     </div>
                 </div>
@@ -113,14 +146,15 @@
             <div class="empty-sub">Опитай с друга ключова дума или създай първата тема.</div>
             @if (User.Identity?.IsAuthenticated ?? false)
             {
-                <a class="pg-btn add-topic" asp-action="Create"><i class="bi bi-plus-lg"></i> Нова тема</a>
+                <a class="pg-btn add-topic" asp-action="Create">
+                    <i class="bi bi-plus-lg"></i> Нова тема
+                </a>
             }
         </div>
     }
 </div>
 
 @functions {
-    // ➜ Humanize задължително върху UTC
     string HumanizeTimeUtc(DateTime utc)
     {
         var s = DateTime.UtcNow - DateTime.SpecifyKind(utc, DateTimeKind.Utc);
@@ -134,8 +168,9 @@
 @section Scripts {
     <script>
         (function () {
-            // client-side filter (чипове)
             const chips = document.querySelectorAll('.forum-filters .chip');
+            if (!chips.length) return;
+
             const cards = document.querySelectorAll('.topic-card');
             function apply(filter) {
                 chips.forEach(c => c.classList.toggle('is-active', c.dataset.filter === filter));
@@ -146,28 +181,29 @@
                         (filter === 'approved' && st === 'approved') ||
                         (filter === 'pending' && st === 'pending') ||
                         (filter === 'locked' && st === 'locked')
-                        ? '' : 'none';
+                            ? '' : 'none';
                 });
             }
             chips.forEach(c => c.addEventListener('click', () => apply(c.dataset.filter)));
         })();
+    </script>
 
+    <script>
         (function () {
-            // „преди N …“ авто-обновяване (UTC ISO в data-utc)
             const els = document.querySelectorAll('.js-last[data-utc]');
-            function humanize(dt){
+            function humanize(dt) {
                 const now = new Date();
-                const s = Math.max(0, (now - dt)/1000);
-                if (s < 60)   return "току-що";
-                if (s < 3600) return `${Math.floor(s/60)} мин`;
-                if (s < 86400)return `${Math.floor(s/3600)} ч`;
-                return `${Math.floor(s/86400)} дни`;
+                const s = Math.max(0, (now - dt) / 1000);
+                if (s < 60) return "току-що";
+                if (s < 3600) return `${Math.floor(s / 60)} мин`;
+                if (s < 86400) return `${Math.floor(s / 3600)} ч`;
+                return `${Math.floor(s / 86400)} дни`;
             }
-            function tick(){
-                els.forEach(el=>{
+            function tick() {
+                els.forEach(el => {
                     const iso = el.getAttribute('data-utc');
-                    if(!iso) return;
-                    const dt = new Date(iso); // ISO8601 UTC
+                    if (!iso) return;
+                    const dt = new Date(iso);
                     el.textContent = `последно преди ${humanize(dt)}`;
                 });
             }

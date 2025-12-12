@@ -31,6 +31,21 @@
     margin-bottom: 16px;
 }
 
+/* ✅ НОВО: подредба ред 1 (title + actions) */
+.forum-head-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: end;
+}
+
+@media (max-width: 900px) {
+    .forum-head-row {
+        grid-template-columns: 1fr;
+        align-items: start;
+    }
+}
+
 .forum-title {
     display: inline-flex;
     align-items: center;
@@ -60,6 +75,13 @@
     flex-wrap: wrap;
     gap: 12px;
     align-items: center;
+    justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+    .forum-actions {
+        justify-content: flex-start;
+    }
 }
 
 .forum-search {
@@ -98,6 +120,7 @@
             color: var(--text);
         }
 
+/* Base button */
 .pg-btn {
     background: linear-gradient(90deg, var(--accent), var(--accent-2));
     color: #06202a;
@@ -106,7 +129,7 @@
     border-radius: 12px;
     font-weight: 800;
     cursor: pointer;
-    transition: transform .08s ease;
+    transition: transform .08s ease, box-shadow .18s ease, filter .18s ease;
 }
 
     .pg-btn:hover {
@@ -121,10 +144,71 @@
     white-space: nowrap;
 }
 
+/* ✅ НОВ: Ghost/premium бутон (за Моите теми) */
+.pg-btn--ghost {
+    background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
+    color: var(--text);
+    border: 1px solid rgba(47, 228, 201, .22);
+    box-shadow: 0 10px 26px rgba(0,0,0,.25);
+    position: relative;
+    overflow: hidden;
+}
+
+    .pg-btn--ghost i {
+        margin-right: 8px;
+        color: var(--accent);
+    }
+
+    .pg-btn--ghost:hover {
+        border-color: rgba(47, 228, 201, .55);
+        box-shadow: 0 12px 30px rgba(47, 228, 201, .12), 0 10px 26px rgba(0,0,0,.25);
+        filter: brightness(1.04);
+    }
+
+    .pg-btn--ghost::before {
+        content: "";
+        position: absolute;
+        inset: -40%;
+        background: radial-gradient(closest-side, rgba(47,228,201,.18), transparent 60%);
+        transform: translateX(-35%);
+        opacity: 0;
+        transition: opacity .2s ease, transform .25s ease;
+        pointer-events: none;
+    }
+
+    .pg-btn--ghost:hover::before {
+        opacity: 1;
+        transform: translateX(0%);
+    }
+
+/* Специално “моите теми” – леко по-различен glow */
+.pg-btn--mytopics {
+    border-color: rgba(89,169,255,.22);
+}
+
+    .pg-btn--mytopics:hover {
+        border-color: rgba(89,169,255,.55);
+        box-shadow: 0 12px 30px rgba(89,169,255,.14), 0 10px 26px rgba(0,0,0,.25);
+    }
+
+    .pg-btn--mytopics i {
+        color: var(--accent-2);
+    }
+
+/* Active state (когато си в /Forum/MyTopics) */
+.pg-btn--ghost.is-active {
+    background: linear-gradient(90deg, rgba(47,228,201,.28), rgba(89,169,255,.22));
+    border-color: rgba(47,228,201,.55);
+    color: #eaffff;
+    box-shadow: 0 14px 34px rgba(47,228,201,.14), 0 10px 26px rgba(0,0,0,.25);
+}
+
+/* ✅ ТУК Е ВАЖНОТО: филтрите да са на 1 линия и да wrap-ват нормално */
 .forum-filters {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    align-items: center;
 }
 
 .chip {
@@ -135,6 +219,7 @@
     padding: 8px 12px;
     cursor: pointer;
     transition: .15s;
+    white-space: nowrap; /* ✅ това помага да не се чупи “Заключени” */
 }
 
     .chip:hover {
@@ -283,7 +368,7 @@
     }
 
     .forum-header {
-        grid-template-columns: 1fr auto;
+        grid-template-columns: 1fr;
         align-items: end;
     }
 }

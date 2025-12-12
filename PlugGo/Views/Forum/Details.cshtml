@@ -50,10 +50,14 @@
             <div class="thread-mod">
                 @if (!Model.IsApproved)
                 {
-                    <form asp-controller="ForumMod" asp-action="Approve" method="post">
-                        <input type="hidden" name="id" value="@Model.Id" />
-                        <button class="pg-btn small" type="submit">Одобри</button>
-                    </form>
+                    <!-- ✅ Одобри през AJAX: оставаш на същата страница -->
+                    <button class="pg-btn small"
+                            type="button"
+                            id="btnApproveTopic"
+                            data-topic-id="@Model.Id"
+                            data-approve-url="@Url.Action("Approve", "ForumMod")">
+                        Одобри
+                    </button>
                 }
 
                 <!-- Заключване/отключване през AJAX (без пренасочване) -->
@@ -163,12 +167,12 @@
     {
         <div class="composer disabled">
             @(
-                    !Model.IsApproved ? "Темата очаква одобрение от модератор."
-                    : Model.IsLocked ? "Темата е заключена."
-                    : "Влез в профила си, за да пишеш."
-                    )
-    </div>
-        }
+                !Model.IsApproved ? "Темата очаква одобрение от модератор."
+                : Model.IsLocked ? "Темата е заключена."
+                : "Влез в профила си, за да пишеш."
+            )
+        </div>
+    }
 </div>
 
 @section Scripts {
@@ -192,6 +196,49 @@
                     || User.IsInRole(ForumRoles.Owner))
                     .ToString().ToLower()
         );
+
+        // ✅ Approve (без пренасочване)
+        (function () {
+            const btn = document.getElementById('btnApproveTopic');
+            if (!btn) return;
+
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-topic-id');
+                const url = btn.getAttribute('data-approve-url');
+                if (!id || !url) return;
+
+                btn.disabled = true;
+                const oldText = btn.textContent;
+                btn.textContent = 'Одобрявам…';
+
+                try {
+                    const body = new URLSearchParams();
+                    body.set('id', id);
+
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: body.toString(),
+                        credentials: 'same-origin'
+                    });
+
+                    if (!res.ok) throw new Error('Approve failed');
+
+                    // махни чипа "Чака одобрение" визуално
+                    document.querySelectorAll('.chip--pending').forEach(x => x.remove());
+
+                    // махни бутона
+                    btn.remove();
+                } catch (e) {
+                    btn.disabled = false;
+                    btn.textContent = oldText || 'Одобри';
+                    alert('Не успях да одобря темата. Пробвай пак.');
+                }
+            });
+        })();
 
         // 1) Фокус при клик където и да е в полето
         (function () {

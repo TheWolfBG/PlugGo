@@ -1,0 +1,102 @@
+﻿.forum-requests {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.page-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 2rem;
+    margin-bottom: 1.5rem;
+    color: #9af2ff;
+}
+
+.requests-table {
+    background: rgba(16, 22, 35, .7);
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.1);
+}
+
+.table-head,
+.table-row {
+    display: grid;
+    grid-template-columns: 2.5fr 1.3fr 1.2fr .8fr;
+    align-items: center;
+    padding: 14px 18px;
+}
+
+.table-head {
+    background: linear-gradient(90deg, rgba(34,211,238,.25), rgba(99,102,241,.2));
+    font-weight: 700;
+    color: #eaf2ff;
+}
+
+.table-row {
+    border-top: 1px solid rgba(255,255,255,.08);
+    transition: background .2s ease;
+}
+
+    .table-row:hover {
+        background: rgba(255,255,255,.04);
+    }
+
+.title {
+    font-weight: 600;
+}
+
+.date {
+    font-size: .9rem;
+    opacity: .85;
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+    .status.approved {
+        background: #22c55e;
+        color: #052e16;
+    }
+
+    .status.pending {
+        background: #facc15;
+        color: #422006;
+    }
+
+    .status.rejected {
+        background: #ef4444;
+        color: #fff;
+    }
+
+    .status.locked {
+        background: #64748b;
+        color: #fff;
+    }
+
+.view-link {
+    color: #22d3ee;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+    .view-link:hover {
+        text-decoration: underline;
+    }
+
+.empty-box {
+    text-align: center;
+    padding: 60px 20px;
+    opacity: .9;
+}
+
+    .empty-box .emoji {
+        font-size: 3rem;
+        margin-bottom: 10px;
+    }
