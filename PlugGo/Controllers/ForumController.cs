@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PlugGo.Infrastructure.Auth;
+using PlugGo.Services;
 using PlugGo.Services.Forums;
 using System.Net;
 
@@ -10,16 +11,17 @@ namespace PlugGo.Controllers
     public class ForumController : Controller
     {
         private readonly IForumService _svc;
+        private readonly IContentCensorService _censor;
 
-        public ForumController(IForumService svc)
+        public ForumController(IForumService svc, IContentCensorService censor)
         {
             _svc = svc;
+            _censor = censor;
         }
 
         [AllowAnonymous]
         public async Task<IActionResult> Index(string? q, int page = 1, int pageSize = 20)
         {
-            // Owner има пълни права – вижда и чакащите за одобрение теми
             var includePending =
                 User.IsInRole(ForumRoles.Admin) ||
                 User.IsInRole(ForumRoles.ForumModerator) ||
@@ -71,8 +73,6 @@ namespace PlugGo.Controllers
             if (t == null || t.IsDeleted)
                 return NotFound();
 
-            // Ако темата не е одобрена – виждат я:
-            // Admin, ForumModerator, Owner или авторът
             if (!t.IsApproved &&
                 !(User.IsInRole(ForumRoles.Admin) ||
                   User.IsInRole(ForumRoles.ForumModerator) ||
@@ -126,26 +126,37 @@ namespace PlugGo.Controllers
                 fileStreams,
                 CancellationToken.None);
 
-            // Връщаме същия формат като API /messages, за да апенднем веднага в клиента
+            var canModerate =
+                User.IsInRole(ForumRoles.Admin) ||
+                User.IsInRole(ForumRoles.ForumModerator) ||
+                User.IsInRole(ForumRoles.Owner);
+
+            // ✅ динамичен HTML според ролята
+            var html = canModerate
+                ? await _censor.RenderPrivilegedHtmlAsync(post.RawContent)
+                : await _censor.RenderPublicHtmlAsync(post.RawContent);
+
             var payload = new
             {
                 id = post.Id,
-                rawContent = post.Content,
-                htmlContent = WebUtility.HtmlEncode(post.Content).Replace("\n", "<br/>"),
+
+                // за edit на автора — пазим raw
+                rawContent = post.RawContent,
+
+                // за показване в клиента
+                htmlContent = html,
+
                 authorDisplayName = post.AuthorDisplayName,
                 createdLocal = DateTime.SpecifyKind(post.CreatedUtc, DateTimeKind.Utc).ToLocalTime(),
                 edited = post.EditedUtc != null,
 
-                // авторът току-що го е пуснал – той може да редактира
                 canEdit = true,
 
-                // триене: Admin, ForumModerator И Owner
                 canDelete =
                     User.IsInRole(ForumRoles.Admin) ||
                     User.IsInRole(ForumRoles.ForumModerator) ||
                     User.IsInRole(ForumRoles.Owner),
 
-                // файловете вече са записани; може да върнем и тях при нужда
                 attachments = Array.Empty<object>()
             };
 
@@ -158,12 +169,12 @@ namespace PlugGo.Controllers
             var p = await _svc.EditPostAsync(id, User.GetUserId(), content, CancellationToken.None);
             return p == null ? Forbid() : Ok();
         }
+
         [Authorize]
         public async Task<IActionResult> MyTopics()
         {
             var userId = User.GetUserId();
 
-            // Взимаме ВСИЧКИ теми на потребителя (вкл. неодобрени/изтрити)
             var (topics, _) = await _svc.GetTopicsAsync(
                 q: null,
                 page: 1,

@@ -1,0 +1,257 @@
+﻿/* Forbidden Words - PlugGo interactive glass design */
+
+.fw-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 18px 40px;
+    color: rgba(255,255,255,.92);
+}
+
+.fw-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.fw-title {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+    .fw-title h1 {
+        margin: 0;
+        font-size: 32px;
+        letter-spacing: .2px;
+    }
+
+    .fw-title p {
+        margin: 6px 0 0;
+        color: rgba(255,255,255,.65)
+    }
+
+.fw-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-top: 14px;
+    background: radial-gradient(circle at 30% 30%, #66fff2, #1ad7ff);
+    box-shadow: 0 0 18px rgba(26,215,255,.55);
+}
+
+.fw-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(12px);
+}
+
+.fw-tab {
+    padding: 10px 14px;
+    border-radius: 999px;
+    text-decoration: none;
+    color: rgba(255,255,255,.75);
+    font-weight: 600;
+    font-size: 13px;
+    transition: .18s ease;
+}
+
+    .fw-tab:hover {
+        background: rgba(255,255,255,.06);
+        color: #fff;
+    }
+
+    .fw-tab.is-active {
+        background: linear-gradient(90deg, rgba(26,215,255,.35), rgba(120,94,255,.30));
+        border: 1px solid rgba(26,215,255,.30);
+        color: #fff;
+        box-shadow: 0 0 22px rgba(26,215,255,.18);
+    }
+
+.fw-toolbar {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.fw-search {
+    flex: 1 1 260px;
+    display: flex;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 16px;
+    background: rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(12px);
+}
+
+    .fw-search input {
+        flex: 1;
+        background: rgba(0,0,0,.25);
+        border: 1px solid rgba(255,255,255,.10);
+        border-radius: 12px;
+        padding: 10px 12px;
+        color: #fff;
+        outline: none;
+    }
+
+    .fw-search button {
+        border: 0;
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-weight: 700;
+        color: #001b22;
+        background: linear-gradient(90deg, #1ad7ff, #6affd3);
+        cursor: pointer;
+    }
+
+.fw-add {
+    flex: 2 1 520px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 12px;
+    border-radius: 16px;
+    background: rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(12px);
+}
+
+    .fw-add input {
+        flex: 1;
+        background: rgba(0,0,0,.25);
+        border: 1px solid rgba(255,255,255,.10);
+        border-radius: 12px;
+        padding: 10px 12px;
+        color: #fff;
+        outline: none;
+    }
+
+.fw-check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: rgba(255,255,255,.72);
+    font-size: 12px;
+    user-select: none;
+    white-space: nowrap;
+}
+
+    .fw-check input {
+        accent-color: #1ad7ff;
+    }
+
+.fw-primary {
+    border: 0;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-weight: 800;
+    color: #001b22;
+    background: linear-gradient(90deg, rgba(26,215,255,.95), rgba(120,94,255,.85));
+    box-shadow: 0 0 22px rgba(26,215,255,.18);
+    cursor: pointer;
+}
+
+.fw-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.fw-card {
+    border-radius: 18px;
+    padding: 16px;
+    background: radial-gradient(1200px 300px at 10% 0%, rgba(26,215,255,.12), transparent 60%), radial-gradient(900px 260px at 100% 30%, rgba(120,94,255,.16), transparent 55%), rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 10px 30px rgba(0,0,0,.22);
+}
+
+.fw-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.fw-word {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fw-badge {
+    font-size: 11px;
+    font-weight: 900;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.10);
+    letter-spacing: .3px;
+}
+
+    .fw-badge.ok {
+        background: rgba(26,215,255,.12);
+        color: #bff7ff;
+        border-color: rgba(26,215,255,.22);
+    }
+
+    .fw-badge.off {
+        background: rgba(255,255,255,.06);
+        color: rgba(255,255,255,.7);
+    }
+
+.fw-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fw-btn {
+    padding: 9px 12px;
+    border-radius: 999px;
+    background: rgba(0,0,0,.25);
+    border: 1px solid rgba(255,255,255,.12);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .15s ease;
+}
+
+    .fw-btn:hover {
+        transform: translateY(-1px);
+        background: rgba(255,255,255,.06);
+    }
+
+    .fw-btn.danger {
+        border-color: rgba(255,90,90,.35);
+        color: #ffd2d2;
+    }
+
+.fw-meta {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    color: rgba(255,255,255,.7);
+    font-size: 13px;
+}
+
+    .fw-meta .lbl {
+        opacity: .65;
+        margin-right: 6px;
+    }
+
+.fw-empty {
+    padding: 18px;
+    border-radius: 18px;
+    background: rgba(255,255,255,.03);
+    border: 1px dashed rgba(255,255,255,.14);
+    color: rgba(255,255,255,.65);
+}

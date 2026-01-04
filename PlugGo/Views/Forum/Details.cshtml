@@ -1,5 +1,8 @@
 ﻿@using PlugGo.Infrastructure.Auth
+@using PlugGo.Services
 @model PlugGo.Models.Forum.ForumTopic
+
+@inject IContentCensorService Censor
 
 @{
     ViewData["Title"] = Model.Title;
@@ -11,7 +14,9 @@
         User.IsInRole(ForumRoles.ForumModerator) ||
         User.IsInRole(ForumRoles.Owner);
 
-    var body = (Model.Body ?? string.Empty).Trim();
+    // ✅ ВЕЧЕ: оригиналният текст
+    var body = (Model.RawBody ?? string.Empty).Trim();
+
     int charCount = body.Length;
     int wordCount = string.IsNullOrWhiteSpace(body)
         ? 0
@@ -19,6 +24,7 @@
 }
 
 <link rel="stylesheet" href="~/css/Forum/thread.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/Forum/forbidden-highlight.css" asp-append-version="true" />
 
 <div class="container">
     <!-- HEADER -->
@@ -104,7 +110,12 @@
             }
             else
             {
-                @Html.Raw(Html.Encode(body).Replace("\n", "<br/>"))
+                // ✅ динамично: public = ****, mod/admin = highlight
+                var html = canModerate
+                ? await Censor.RenderPrivilegedHtmlAsync(body)
+                : await Censor.RenderPublicHtmlAsync(body);
+
+                @Html.Raw(html)
             }
         </article>
     </section>
@@ -174,12 +185,12 @@
     {
         <div class="composer disabled">
             @(
-                !Model.IsApproved ? "Темата очаква одобрение от модератор."
-                : Model.IsLocked ? "Темата е заключена."
-                : "Влез в профила си, за да пишеш."
-            )
-        </div>
-    }
+                    !Model.IsApproved ? "Темата очаква одобрение от модератор."
+                    : Model.IsLocked ? "Темата е заключена."
+                    : "Влез в профила си, за да пишеш."
+                    )
+    </div>
+        }
 </div>
 
 @section Scripts {
@@ -199,9 +210,9 @@
         // Admin + Mod + Owner имат мод-права
         window.canModerate = @(
             (User.IsInRole(ForumRoles.Admin)
-                    || User.IsInRole(ForumRoles.ForumModerator)
-                    || User.IsInRole(ForumRoles.Owner))
-                    .ToString().ToLower()
+                            || User.IsInRole(ForumRoles.ForumModerator)
+                            || User.IsInRole(ForumRoles.Owner))
+                            .ToString().ToLower()
         );
 
         // ✅ Approve (без пренасочване)

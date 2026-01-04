@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 using PlugGo.Hubs;
 using PlugGo.Infrastructure.Auth;
+using PlugGo.Services;
 using PlugGo.Services.Forums;
 
 namespace PlugGo
@@ -78,15 +79,25 @@ namespace PlugGo
             // ▶▶ ДОБАВКИ ЗА ФОРУМА
             // ============================
 
-            // 1) Политика за модерация (ползваш вече наличните роли: Admin, ForumModerator)
+            // 1) Политики за форума
             builder.Services.AddAuthorization(options =>
             {
+                // Модерация (както си го имаш)
                 options.AddPolicy("CanModerateForum", policy =>
                     policy.RequireRole(ForumRoles.Admin, ForumRoles.ForumModerator, ForumRoles.Owner));
+
+                // ✅ Управление на забранени думи
+                // Само: Owner, Admin, ForumModerator (по твое изискване)
+                options.AddPolicy("CanManageForbiddenWords", policy =>
+                    policy.RequireRole(ForumRoles.Owner, ForumRoles.Admin, ForumRoles.ForumModerator));
             });
 
             // 2) Регистрация на Forum Service (DI)
-            builder.Services.AddScoped<IForumService, ForumService>();
+            // ✅ Пълен namespace, за да няма ambiguous reference
+            builder.Services.AddScoped<IForumService, PlugGo.Services.Forums.ForumService>();
+
+            // ✅ Content censor service (динамична цензура / маркиране за модератори)
+            builder.Services.AddScoped<IContentCensorService, ContentCensorService>();
 
             // 3) SignalR за чат-изираните теми
             builder.Services.AddSignalR();

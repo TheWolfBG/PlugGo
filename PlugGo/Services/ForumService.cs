@@ -39,7 +39,8 @@ namespace PlugGo.Services.Forums
                 q = q.Trim();
                 query = query.Where(t =>
                     EF.Functions.Like(t.Title, $"%{q}%") ||
-                    EF.Functions.Like(t.Body, $"%{q}%"));
+                    EF.Functions.Like(t.Body, $"%{q}%") ||
+                    EF.Functions.Like(t.RawBody, $"%{q}%")); // ✅ търсим и в оригинала
             }
 
             var total = await query.CountAsync(ct);
@@ -62,10 +63,22 @@ namespace PlugGo.Services.Forums
 
         public async Task<int> CreateTopicAsync(string authorId, string authorDisplay, string title, string body, CancellationToken ct)
         {
+            // ✅ ВЕЧЕ НЕ цензурираме при запис!
+            // Пазим оригинала и цензурираме при визуализация (за да може „изключена дума“ да се разцензурира назад).
+
+            title = (title ?? string.Empty).Trim();
+            body = (body ?? string.Empty).Trim();
+
             var topic = new ForumTopic
             {
                 Title = title.Trim(),
+
+                // ✅ оригинал
+                RawBody = body.Trim(),
+
+                // legacy (за съвместимост)
                 Body = body.Trim(),
+
                 AuthorId = authorId,
                 AuthorDisplayName = authorDisplay,
                 CreatedUtc = DateTime.UtcNow,
@@ -116,12 +129,21 @@ namespace PlugGo.Services.Forums
             if (!topic.IsApproved || topic.IsLocked)
                 throw new InvalidOperationException("Topic is not writable.");
 
+            // ✅ ВЕЧЕ НЕ цензурираме при запис!
+            content = (content ?? string.Empty).Trim();
+
             var post = new ForumPost
             {
                 TopicId = topicId,
                 AuthorId = authorId,
                 AuthorDisplayName = authorDisplay,
+
+                // ✅ оригинал
+                RawContent = content.Trim(),
+
+                // legacy
                 Content = content.Trim(),
+
                 CreatedUtc = DateTime.UtcNow,
             };
 
@@ -139,6 +161,9 @@ namespace PlugGo.Services.Forums
 
                     using var ms = new MemoryStream();
                     await f.stream.CopyToAsync(ms, ct);
+
+                    // важно: затвори входния stream (понеже идва от Controller OpenReadStream())
+                    try { f.stream.Dispose(); } catch { /* ignore */ }
 
                     var isImage = f.contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
 
@@ -171,7 +196,15 @@ namespace PlugGo.Services.Forums
             if (p.AuthorId != authorId) return null;
             if (p.IsDeleted || p.Topic.IsLocked) return null;
 
+            // ✅ ВЕЧЕ НЕ цензурираме при запис!
+            newContent = (newContent ?? string.Empty).Trim();
+
+            // оригинал
+            p.RawContent = newContent.Trim();
+
+            // legacy
             p.Content = newContent.Trim();
+
             p.EditedUtc = DateTime.UtcNow;
 
             // ъпдейтни „последно“ – по изискване да се мести при редакция

@@ -352,6 +352,38 @@ namespace PlugGo.Data.Migrations
                     b.ToTable("Connectors");
                 });
 
+            modelBuilder.Entity("PlugGo.Models.Forum.ForbiddenWord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IgnoreCase")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("MatchWholeWord")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "Word");
+
+                    b.ToTable("ForbiddenWords");
+                });
+
             modelBuilder.Entity("PlugGo.Models.Forum.ForumAttachment", b =>
                 {
                     b.Property<long>("Id")
@@ -458,6 +490,10 @@ namespace PlugGo.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<string>("RawContent")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("TopicId")
                         .HasColumnType("int");
 
@@ -508,6 +544,10 @@ namespace PlugGo.Data.Migrations
 
                     b.Property<int>("PostsCount")
                         .HasColumnType("int");
+
+                    b.Property<string>("RawBody")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Title")
                         .IsRequired()

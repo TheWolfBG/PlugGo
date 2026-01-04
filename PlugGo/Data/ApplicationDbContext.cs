@@ -21,10 +21,13 @@ namespace PlugGo.Data
         public DbSet<UserProfile> UserProfiles { get; set; }
         public DbSet<StationRequestPhoto> StationRequestPhotos => Set<StationRequestPhoto>();
         public DbSet<AppAsset> AppAssets { get; set; } = default!;
+
         public DbSet<ForumTopic> ForumTopics => Set<ForumTopic>();
         public DbSet<ForumPost> ForumPosts => Set<ForumPost>();
         public DbSet<ForumBan> ForumBans => Set<ForumBan>();
         public DbSet<ForumAttachment> ForumAttachments => Set<ForumAttachment>();
+
+        public DbSet<ForbiddenWord> ForbiddenWords => Set<ForbiddenWord>();
 
         protected override void OnModelCreating(ModelBuilder b)
         {
@@ -36,22 +39,32 @@ namespace PlugGo.Data
             b.Entity<ForumPost>().HasIndex(x => new { x.TopicId, x.CreatedUtc });
             b.Entity<ForumBan>().HasIndex(x => new { x.UserId, x.IsRevoked, x.ExpiresUtc });
 
+            b.Entity<ForbiddenWord>().HasIndex(x => new { x.IsActive, x.Word });
+
             // ---- Decimal precision за Connector (махат warning-ите)
             b.Entity<Connector>()
                 .Property(x => x.PowerKW)
-                .HasPrecision(18, 3);      // напр. 120.500 kW
+                .HasPrecision(18, 3);
 
             b.Entity<Connector>()
                 .Property(x => x.PricePerKWh)
-                .HasPrecision(18, 4);      // напр. 0.1234 лв/кВтч
+                .HasPrecision(18, 4);
 
-            // ---- Явно задаване на nvarchar(max) за дългите текстове (опционално, но препоръчвам)
+            // ---- Явно nvarchar(max) за форум текстове
             b.Entity<ForumPost>()
                 .Property(x => x.Content)
                 .HasColumnType("nvarchar(max)");
 
+            b.Entity<ForumPost>()
+                .Property(x => x.RawContent)
+                .HasColumnType("nvarchar(max)");
+
             b.Entity<ForumTopic>()
                 .Property(x => x.Body)
+                .HasColumnType("nvarchar(max)");
+
+            b.Entity<ForumTopic>()
+                .Property(x => x.RawBody)
                 .HasColumnType("nvarchar(max)");
 
             // ---- ForumAttachment.Data -> varbinary(max)

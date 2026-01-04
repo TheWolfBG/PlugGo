@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 using PlugGo.Infrastructure.Auth;
+using PlugGo.Services;
 using PlugGo.Services.Forums;
 
 namespace PlugGo.Controllers
@@ -12,14 +13,17 @@ namespace PlugGo.Controllers
     {
         private readonly ApplicationDbContext _db;
         private readonly IForumService _svc;
+        private readonly IContentCensorService _censor;
 
-        public ForumApiController(ApplicationDbContext db, IForumService svc)
+        public ForumApiController(ApplicationDbContext db, IForumService svc, IContentCensorService censor)
         {
             _db = db;
             _svc = svc;
+            _censor = censor;
         }
 
-        // ===== Съобщения в тема (вече връща и authorId, роли на автора, EDIT време и BAN статус) =====
+        // ===== Съобщения в тема (връща роли на автора, edit време и ban статус) =====
+        // ✅ НОВО: htmlContent минава през ContentCensorService динамично според ролята на ВИЖДАЩИЯ
         [HttpGet("topic/{id}/messages")]
         public async Task<IActionResult> Messages(int id)
         {
@@ -34,6 +38,12 @@ namespace PlugGo.Controllers
             {
                 return Forbid();
             }
+
+            // ✅ зрителят има ли привилегия (да вижда думата, маркирана в червено)
+            var viewerIsPrivileged =
+                User.IsInRole(ForumRoles.Admin) ||
+                User.IsInRole(ForumRoles.ForumModerator) ||
+                User.IsInRole(ForumRoles.Owner);
 
             // всички Admin/ForumModerator/Owner userId-та и поотделно
             var roleRecords = await (from ur in _db.UserRoles
@@ -66,10 +76,7 @@ namespace PlugGo.Controllers
                 .ToListAsync();
 
             // ==== BAN / TIMEOUT статус за авторите (виждат го само мод/админ/owner) ====
-            var canSeeBans =
-                User.IsInRole(ForumRoles.Admin) ||
-                User.IsInRole(ForumRoles.ForumModerator) ||
-                User.IsInRole(ForumRoles.Owner);
+            var canSeeBans = viewerIsPrivileged;
 
             var banMap = new Dictionary<string, Models.Forum.ForumBan?>();
             if (canSeeBans && posts.Count > 0)
@@ -97,13 +104,23 @@ namespace PlugGo.Controllers
                 }
             }
 
-            var data = posts.Select(p =>
+            // ✅ НОВО: htmlContent се генерира динамично тук
+            var result = new List<object>(posts.Count);
+
+            foreach (var p in posts)
             {
                 Models.Forum.ForumBan? ban = null;
                 if (canSeeBans && banMap.TryGetValue(p.AuthorId, out var found))
                     ban = found;
 
-                return new
+                // ВИЖДАЩИЯТ определя какво получава в htmlContent:
+                // - публичен: ****
+                // - привилегирован: думата, но маркирана в <span class="fw-hit">
+                var htmlContent = viewerIsPrivileged
+                    ? await _censor.RenderPrivilegedHtmlAsync(p.Content)
+                    : await _censor.RenderPublicHtmlAsync(p.Content);
+
+                result.Add(new
                 {
                     id = p.Id,
                     authorId = p.AuthorId,
@@ -116,8 +133,9 @@ namespace PlugGo.Controllers
                                     adminIds.Contains(p.AuthorId) ||
                                     modIds.Contains(p.AuthorId),
 
-                    rawContent = p.Content,
-                    htmlContent = System.Net.WebUtility.HtmlEncode(p.Content).Replace("\n", "<br/>"),
+                    rawContent = p.Content, // ✅ raw за edit
+                    htmlContent = htmlContent, // ✅ динамичен html
+
                     authorDisplayName = p.AuthorDisplayName,
 
                     // показвай EditedUtc ако има; така stamp-ът се ъпдейтва визуално
@@ -146,10 +164,10 @@ namespace PlugGo.Controllers
                         fileName = a.FileName,
                         isImage = a.IsImage
                     })
-                };
-            });
+                });
+            }
 
-            return Ok(data);
+            return Ok(result);
         }
 
         // ===== Връщане на attachment от базата (изображения/файлове) =====
@@ -163,7 +181,6 @@ namespace PlugGo.Controllers
             if (att == null)
                 return NotFound();
 
-            // enableRangeProcessing дава възможност на браузъра да "скролва" по файловете (особено при големи)
             return File(att.Data, att.ContentType, att.FileName, enableRangeProcessing: true);
         }
 

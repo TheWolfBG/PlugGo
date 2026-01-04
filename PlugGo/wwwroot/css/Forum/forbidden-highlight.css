@@ -1,0 +1,6 @@
+﻿/* Забранени думи – highlight за модератори/админи */
+.fw-hit {
+    color: #ff4d4d;
+    font-weight: 800;
+    text-shadow: 0 0 18px rgba(255,77,77,.25);
+}
