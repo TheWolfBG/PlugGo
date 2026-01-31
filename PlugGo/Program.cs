@@ -7,6 +7,7 @@ using PlugGo.Hubs;
 using PlugGo.Infrastructure.Auth;
 using PlugGo.Services;
 using PlugGo.Services.Forums;
+using PlugGo.Services.AiAssistant;
 
 namespace PlugGo
 
@@ -107,6 +108,16 @@ namespace PlugGo
             {
                 o.MultipartBodyLengthLimit = 15 * 1024 * 1024; // 15 MB
             });
+
+            // ============================
+            // ▶▶ ДОБАВКИ ЗА AI ASSISTANT (ChatGPT + KB)
+            // ============================
+
+            builder.Services.AddHttpClient();   // ✅ нужно за OpenAI API
+            builder.Services.AddMemoryCache();  // ✅ нужно за кеширане
+
+            // ❗ Смяна: Singleton -> Scoped (по-правилно)
+            builder.Services.AddScoped<IAiAssistantService, AiAssistantService>();
 
             var app = builder.Build();
 
