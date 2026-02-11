@@ -8,12 +8,13 @@ namespace PlugGo.Services.AiAssistant
 {
     public class AiAssistantService : IAiAssistantService
     {
-        private readonly IWebHostEnvironment _env;
         private readonly IConfiguration _config;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IMemoryCache _cache;
 
-        private readonly List<AiKbItem> _kb;
+        private readonly Dictionary<string, AiKbItem> _kbExact;
+
+        private const string DefaultModel = "gpt-5-mini";
 
         public AiAssistantService(
             IWebHostEnvironment env,
@@ -21,15 +22,14 @@ namespace PlugGo.Services.AiAssistant
             IHttpClientFactory httpClientFactory,
             IMemoryCache cache)
         {
-            _env = env;
             _config = config;
             _httpClientFactory = httpClientFactory;
             _cache = cache;
 
-            _kb = LoadKnowledgeBase();
+            _kbExact = LoadKnowledgeBaseExact(env);
         }
 
-        public IReadOnlyList<string> GetQuickQuestions()
+        public List<string> GetQuickQuestions()
         {
             return new List<string>
             {
@@ -41,221 +41,129 @@ namespace PlugGo.Services.AiAssistant
             };
         }
 
-        public async Task<AiChatResponse> AskAsync(AiChatRequest request)
+        public async Task<AiChatResponse> AskAsync(AiChatRequest request, AiUserContext userContext)
         {
             var userText = (request.Message ?? string.Empty).Trim();
+
             if (string.IsNullOrWhiteSpace(userText))
             {
                 return new AiChatResponse
                 {
                     Answer = "Напиши въпрос или избери шаблон отдолу.",
-                    Suggestions = GetQuickQuestions().ToList()
+                    Suggestions = GetQuickQuestions()
                 };
             }
 
-            var apiKey = _config["OpenAI:ApiKey"];
-            var model = _config["OpenAI:Model"] ?? "gpt-5-mini";
-            var hasApi = !string.IsNullOrWhiteSpace(apiKey);
-
-            // 0) Ако въпросът е "избор/не знам кой конектор" -> директно OpenAI (ако има ключ)
-            if (hasApi && IsConnectorSelectionIntent(userText))
+            // 1) Quick (бутоните) -> САМО готов отговор от KB (никакъв OpenAI, никакви рандом неща)
+            if (request.IsQuick)
             {
-                return await AskOpenAiWithCacheAsync(apiKey!, model, request);
-            }
-
-            // 1) Опит с KB (безплатно, бързо)
-            var kbResult = TryAnswerFromKb(request);
-
-            // Ако има KB match -> връщаме го
-            if (kbResult != null)
-            {
-                return kbResult;
-            }
-
-            // 2) Ако няма KB match -> OpenAI (ако има ключ)
-            if (hasApi)
-            {
-                return await AskOpenAiWithCacheAsync(apiKey!, model, request);
-            }
-
-            // 3) Няма ключ - оставаме в KB режим
-            return new AiChatResponse
-            {
-                Answer = "Не съм сигурен, че разбирам точно. Опитай с въпрос за Type 2, CCS, CHAdeMO, Schuko или за AC/DC зареждане.",
-                Suggestions = GetQuickQuestions().ToList()
-            };
-        }
-
-        private async Task<AiChatResponse> AskOpenAiWithCacheAsync(string apiKey, string model, AiChatRequest request)
-        {
-            var userText = (request.Message ?? string.Empty).Trim();
-
-            var cacheKey = "ai_openai_" + Normalize(userText);
-            if (_cache.TryGetValue(cacheKey, out AiChatResponse? cached) && cached != null)
-            {
-                return cached;
-            }
-
-            var aiAnswer = await AskOpenAiAsync(apiKey, model, request);
-
-            _cache.Set(cacheKey, aiAnswer, TimeSpan.FromHours(24));
-            return aiAnswer;
-        }
-
-        private static bool IsConnectorSelectionIntent(string text)
-        {
-            var t = text.ToLowerInvariant();
-
-            // Типични изречения на потребител, който НЕ знае какво му трябва
-            if (t.Contains("не знам") && (t.Contains("конектор") || t.Contains("букса")))
-                return true;
-
-            if (t.Contains("какъв") && (t.Contains("конектор") || t.Contains("букса")))
-                return true;
-
-            if (t.Contains("кой") && (t.Contains("конектор") || t.Contains("букса")))
-                return true;
-
-            if (t.Contains("какъв ми трябва") || t.Contains("кой ми трябва"))
-                return true;
-
-            // Често срещано: "имам електромобил" + "помогни" / "не знам"
-            if (t.Contains("имам") && (t.Contains("електромобил") || t.Contains("ev")) && (t.Contains("не знам") || t.Contains("помогни") || t.Contains("помогнете")))
-                return true;
-
-            return false;
-        }
-
-        private AiChatResponse? TryAnswerFromKb(AiChatRequest request)
-        {
-            var userText = (request.Message ?? string.Empty).Trim();
-            var normalized = Normalize(userText);
-            var tokens = Tokenize(normalized);
-
-            AiKbItem? best = null;
-            var bestScore = 0;
-
-            foreach (var item in _kb)
-            {
-                var score = Score(tokens, item);
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = item;
-                }
-            }
-
-            if (best != null && bestScore >= 2)
-            {
-                var answer = best.Answer;
-
-                if (!string.IsNullOrWhiteSpace(request.ConnectorType))
-                {
-                    answer += $" (Контекст: избран конектор: {request.ConnectorType})";
-                }
-                if (request.PowerKw.HasValue)
-                {
-                    answer += $" (Мощност: {request.PowerKw.Value} kW)";
-                }
+                var kb = TryAnswerFromKbExact(userText);
+                if (kb != null)
+                    return kb;
 
                 return new AiChatResponse
                 {
-                    Answer = answer,
-                    MatchedTopicId = best.Id,
-                    Suggestions = GetQuickQuestions().ToList()
+                    Answer = "Нямам готов отговор за този шаблон. Провери дали в ai_kb_bg.json има item с Title точно като текста на бутона.",
+                    Suggestions = GetQuickQuestions()
+                };
+            }
+
+            // 2) Всичко друго -> AI router + (ако е EV) ChatGPT
+            var apiKey = _config["OpenAI:ApiKey"];
+            var model = _config["OpenAI:Model"] ?? DefaultModel;
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                return new AiChatResponse
+                {
+                    Answer = "AI ключът не е активиран. В момента мога да отговарям само на готовите въпроси (бутоните).",
+                    Suggestions = GetQuickQuestions()
+                };
+            }
+
+            // Router (LLM) решава какво е питането, без hardcoded keyword логика в кода
+            var route = await RouteWithAiAsync(apiKey!, model, userText, userContext);
+
+            if (route.IsAboutPlugGo)
+            {
+                return new AiChatResponse
+                {
+                    Answer = BuildAboutPlugGoAnswer(),
+                    Suggestions = new List<string>
+                    {
+                        "Каква е разликата между Type 2 и CCS?",
+                        "Какво означава AC срещу DC зареждане?"
+                    }
+                };
+            }
+
+            if (route.Category == "OFFTOPIC")
+            {
+                return new AiChatResponse
+                {
+                    Answer = "Този AI помощник е само за електромобили и зареждане (ЕПС): конектори, AC/DC, мощности (kW), време за зареждане, батерии, пробег и общи въпроси за зареждане.",
+                    Suggestions = GetQuickQuestions()
+                };
+            }
+
+            if (route.Category == "PROFILE")
+            {
+                // Router гарантира, че е изрично питане за профила.
+                return new AiChatResponse
+                {
+                    Answer = AnswerProfileByField(route.ProfileField, userContext),
+                    Suggestions = new List<string>()
+                };
+            }
+
+            // EV domain -> ChatGPT
+            return await AskOpenAiWithCacheAsync(apiKey!, model, userText, userContext);
+        }
+
+        // =============================
+        // KB exact (Quick buttons only)
+        // =============================
+
+        private AiChatResponse? TryAnswerFromKbExact(string question)
+        {
+            var key = NormalizeKey(question);
+
+            if (_kbExact.TryGetValue(key, out var item))
+            {
+                return new AiChatResponse
+                {
+                    Answer = item.Answer,
+                    MatchedTopicId = item.Id,
+                    Suggestions = GetQuickQuestions()
                 };
             }
 
             return null;
         }
 
-        private async Task<AiChatResponse> AskOpenAiAsync(string apiKey, string model, AiChatRequest request)
+        private static Dictionary<string, AiKbItem> LoadKnowledgeBaseExact(IWebHostEnvironment env)
         {
-            var userText = (request.Message ?? string.Empty).Trim();
+            var items = LoadKnowledgeBaseList(env);
+            var map = new Dictionary<string, AiKbItem>(StringComparer.OrdinalIgnoreCase);
 
-            var systemPrompt =
-                "Ти си AI помощник в уеб приложение PlugGo за зарядни станции и конектори за електромобили. " +
-                "Отговаряй на български, кратко и ясно, като обясняваш като за начинаещ. " +
-                "Когато потребителят пита кой конектор му трябва: първо задай 1-2 уточняващи въпроса (марка/модел/година или как изглежда портът), после обясни AC (Type 2) и DC (CCS/CHAdeMO) според случая. " +
-                "Фокусирай се върху: Type 2, CCS (Combo 2), CHAdeMO, Schuko, AC/DC, kW, време за зареждане. " +
-                "Ако въпросът е извън темата за зареждане/конектори, учтиво пренасочи към темата.";
-
-            var context = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(request.ConnectorType))
-                context.AppendLine($"Избран конектор: {request.ConnectorType}");
-            if (request.IsDc.HasValue)
-                context.AppendLine($"DC: {request.IsDc.Value}");
-            if (request.PowerKw.HasValue)
-                context.AppendLine($"Мощност: {request.PowerKw.Value} kW");
-
-            var finalUserMessage = userText;
-            if (context.Length > 0)
+            foreach (var it in items)
             {
-                finalUserMessage =
-                    "Контекст:\n" + context.ToString().Trim() + "\n\n" +
-                    "Въпрос:\n" + userText;
-            }
-
-            var payload = new
-            {
-                model = model,
-                temperature = 0.3,
-                max_tokens = 450,
-                messages = new object[]
+                if (!string.IsNullOrWhiteSpace(it.Title))
                 {
-                    new { role = "system", content = systemPrompt },
-                    new { role = "user", content = finalUserMessage }
+                    var key = NormalizeKey(it.Title);
+                    if (!map.ContainsKey(key))
+                        map[key] = it;
                 }
-            };
-
-            var json = JsonSerializer.Serialize(payload);
-
-            var client = _httpClientFactory.CreateClient();
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-
-            using var httpContent = new StringContent(json, Encoding.UTF8, "application/json");
-
-            using var resp = await client.PostAsync("https://api.openai.com/v1/chat/completions", httpContent);
-            if (!resp.IsSuccessStatusCode)
-            {
-                var err = await resp.Content.ReadAsStringAsync();
-
-                return new AiChatResponse
-                {
-                    Answer = $"AI error {((int)resp.StatusCode)}: {err}",
-                    Suggestions = GetQuickQuestions().ToList()
-                };
             }
 
-
-            var body = await resp.Content.ReadAsStringAsync();
-
-            using var doc = JsonDocument.Parse(body);
-            var root = doc.RootElement;
-
-            var text = root
-                .GetProperty("choices")[0]
-                .GetProperty("message")
-                .GetProperty("content")
-                .GetString();
-
-            text ??= "Нямам отговор в момента.";
-
-            return new AiChatResponse
-            {
-                Answer = text.Trim(),
-                Suggestions = GetQuickQuestions().ToList()
-            };
+            return map;
         }
 
-        private List<AiKbItem> LoadKnowledgeBase()
+        private static List<AiKbItem> LoadKnowledgeBaseList(IWebHostEnvironment env)
         {
-            var path = Path.Combine(_env.ContentRootPath, "Data", "AiKnowledge", "ai_kb_bg.json");
+            var path = Path.Combine(env.ContentRootPath, "Data", "AiKnowledge", "ai_kb_bg.json");
             if (!File.Exists(path))
-            {
                 return new List<AiKbItem>();
-            }
 
             var json = File.ReadAllText(path);
             var items = JsonSerializer.Deserialize<List<AiKbItem>>(json, new JsonSerializerOptions
@@ -266,40 +174,373 @@ namespace PlugGo.Services.AiAssistant
             return items ?? new List<AiKbItem>();
         }
 
-        private static int Score(List<string> tokens, AiKbItem item)
+        // =============================
+        // PROFILE answers (only when router says PROFILE)
+        // =============================
+
+        private static string AnswerProfileByField(string? field, AiUserContext ctx)
         {
-            var score = 0;
-            foreach (var t in tokens)
+            var f = (field ?? string.Empty).Trim().ToLowerInvariant();
+
+            if (f == "name")
             {
-                if (item.Title.Contains(t, StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrWhiteSpace(ctx.FullName))
+                    return "В профила ти е записано име: " + ctx.FullName + ".";
+                return "В профила ти няма записано име.";
+            }
+
+            if (f == "city")
+            {
+                if (!string.IsNullOrWhiteSpace(ctx.City))
+                    return "В профила ти е записан град: " + ctx.City + ".";
+                return "В профила ти няма записан град.";
+            }
+
+            if (f == "connectors")
+            {
+                if (ctx.PreferredConnectors != null && ctx.PreferredConnectors.Count > 0)
+                    return "В профила ти са записани конектори: " + string.Join(", ", ctx.PreferredConnectors) + ".";
+                return "В профила ти няма избрани конектори.";
+            }
+
+            // default: car
+            var car = BuildVehicleShort(ctx);
+            if (!string.IsNullOrWhiteSpace(car))
+                return "Твоята кола (по профил) е: " + car + ".";
+            return "В профила ти няма попълнена кола.";
+        }
+
+        private static string BuildVehicleShort(AiUserContext ctx)
+        {
+            var parts = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(ctx.VehicleBrand))
+                parts.Add(ctx.VehicleBrand);
+
+            if (!string.IsNullOrWhiteSpace(ctx.VehicleModel))
+                parts.Add(ctx.VehicleModel);
+
+            if (ctx.VehicleYear.HasValue)
+                parts.Add(ctx.VehicleYear.Value.ToString());
+
+            if (!string.IsNullOrWhiteSpace(ctx.VehicleTrim))
+                parts.Add(ctx.VehicleTrim);
+
+            if (parts.Count == 0 && !string.IsNullOrWhiteSpace(ctx.VehicleType))
+                parts.Add(ctx.VehicleType);
+
+            return string.Join(" ", parts).Trim();
+        }
+
+        // =============================
+        // About PlugGo
+        // =============================
+
+        private static string BuildAboutPlugGoAnswer()
+        {
+            return
+                "PlugGo е уеб приложение, разработено от ученик като дипломен проект, с цел да улесни собствениците на електрически превозни средства. " +
+                "Приложението помага за откриване и използване на зарядни станции, ориентиране в теми като конектори (Type 2, CCS2), AC/DC и мощности (kW), " +
+                "и подпомага „образоването“ относно електромобилите чрез ясни обяснения и примери. " +
+                "Освен това позволява комуникация между потребители чрез форум – въпроси, мнения и споделен опит.";
+        }
+
+        // =============================
+        // AI Router (LLM classifier)
+        // =============================
+
+        private sealed class AiRouteResult
+        {
+            public string Category { get; set; } = "EV"; // PROFILE / EV / OFFTOPIC
+            public string? ProfileField { get; set; } // car / name / city / connectors / null
+            public bool IsAboutPlugGo { get; set; }
+        }
+
+        private async Task<AiRouteResult> RouteWithAiAsync(string apiKey, string model, string userText, AiUserContext userContext)
+        {
+            // Cache by question only (router should be independent from profile)
+            var cacheKey = "ai_route_" + NormalizeKey(userText);
+            if (_cache.TryGetValue(cacheKey, out AiRouteResult? cached) && cached != null)
+                return cached;
+
+            // Minimal profile hints for router (so it can detect if user is asking "my car/name/city/connectors")
+            var profileSummary = BuildSmallProfileSummary(userContext);
+
+            var system =
+                "Ти си classifier (router) за AI помощник в PlugGo. " +
+                "Трябва да класифицираш потребителския въпрос в една от категориите: PROFILE, EV, OFFTOPIC. " +
+                "PROFILE избирай САМО ако потребителят изрично пита за СВОЯ профилни данни (напр. моето име, моят град, моята кола, моите конектори, в профила ми). " +
+                "Ако потребителят просто напише модел кола (например 'VW Passat B5.5') или пита за конкретен модел кола, това НЕ е PROFILE, а EV. " +
+                "EV е за електромобили и зареждане: конектори, AC/DC, kW, време за зареждане, батерии, пробег, модели ЕПС, разлика между стандарти. " +
+                "OFFTOPIC е всичко извън тези теми. " +
+                "Ако въпросът е за PlugGo като приложение (описание/мнение/какво е PlugGo), сложи IsAboutPlugGo=true. " +
+                "Върни САМО JSON точно в този формат:\n" +
+                "{\"Category\":\"PROFILE|EV|OFFTOPIC\",\"ProfileField\":\"car|name|city|connectors|null\",\"IsAboutPlugGo\":true|false}";
+
+            var userMsg = new StringBuilder();
+            if (!string.IsNullOrWhiteSpace(profileSummary))
+            {
+                userMsg.AppendLine("Контекст за профила (само за да разпознаеш PROFILE въпроси):");
+                userMsg.AppendLine(profileSummary);
+                userMsg.AppendLine();
+            }
+
+            userMsg.AppendLine("Въпрос:");
+            userMsg.AppendLine(userText);
+
+            var payload = new
+            {
+                model = model,
+                temperature = 0,
+                max_tokens = 140,
+                messages = new object[]
                 {
-                    score += 2;
+                    new { role = "system", content = system },
+                    new { role = "user", content = userMsg.ToString().Trim() }
+                }
+            };
+
+            var json = JsonSerializer.Serialize(payload);
+
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+
+            using var httpContent = new StringContent(json, Encoding.UTF8, "application/json");
+            using var resp = await client.PostAsync("https://api.openai.com/v1/chat/completions", httpContent);
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                // If router fails -> prefer EV (so it still answers EV questions)
+                var fallback = new AiRouteResult { Category = "EV" };
+                _cache.Set(cacheKey, fallback, TimeSpan.FromHours(6));
+                return fallback;
+            }
+
+            var body = await resp.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(body);
+
+            var content = doc.RootElement
+                .GetProperty("choices")[0]
+                .GetProperty("message")
+                .GetProperty("content")
+                .GetString();
+
+            var parsed = ParseRouteJson(content);
+
+            _cache.Set(cacheKey, parsed, TimeSpan.FromHours(6));
+            return parsed;
+        }
+
+        private static string BuildSmallProfileSummary(AiUserContext ctx)
+        {
+            var parts = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(ctx.FullName))
+                parts.Add("Name: " + ctx.FullName);
+
+            if (!string.IsNullOrWhiteSpace(ctx.City))
+                parts.Add("City: " + ctx.City);
+
+            var car = BuildVehicleShort(ctx);
+            if (!string.IsNullOrWhiteSpace(car))
+                parts.Add("Car: " + car);
+
+            if (ctx.PreferredConnectors != null && ctx.PreferredConnectors.Count > 0)
+                parts.Add("Connectors: " + string.Join(", ", ctx.PreferredConnectors));
+
+            return string.Join("\n", parts).Trim();
+        }
+
+        private static AiRouteResult ParseRouteJson(string? content)
+        {
+            if (string.IsNullOrWhiteSpace(content))
+                return new AiRouteResult { Category = "EV" };
+
+            var text = content.Trim();
+            var start = text.IndexOf('{');
+            var end = text.LastIndexOf('}');
+            if (start >= 0 && end > start)
+                text = text.Substring(start, end - start + 1);
+
+            try
+            {
+                var route = JsonSerializer.Deserialize<AiRouteResult>(text, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+
+                if (route == null)
+                    return new AiRouteResult { Category = "EV" };
+
+                route.Category = (route.Category ?? "EV").Trim().ToUpperInvariant();
+                route.ProfileField = string.IsNullOrWhiteSpace(route.ProfileField) ? null : route.ProfileField.Trim().ToLowerInvariant();
+
+                if (route.Category != "PROFILE" && route.Category != "EV" && route.Category != "OFFTOPIC")
+                    route.Category = "EV";
+
+                if (route.Category != "PROFILE")
+                    route.ProfileField = null;
+
+                if (route.Category == "PROFILE")
+                {
+                    if (route.ProfileField != "car" && route.ProfileField != "name" && route.ProfileField != "city" && route.ProfileField != "connectors")
+                        route.ProfileField = "car";
                 }
 
-                foreach (var tag in item.Tags)
+                return route;
+            }
+            catch
+            {
+                return new AiRouteResult { Category = "EV" };
+            }
+        }
+
+        // =============================
+        // OpenAI Answering
+        // =============================
+
+        private async Task<AiChatResponse> AskOpenAiWithCacheAsync(string apiKey, string model, string userText, AiUserContext userContext)
+        {
+            var cacheKey = BuildAnswerCacheKey(userText, userContext);
+            if (_cache.TryGetValue(cacheKey, out AiChatResponse? cached) && cached != null)
+                return cached;
+
+            var answer = await AskOpenAiAsync(apiKey, model, userText, userContext);
+            _cache.Set(cacheKey, answer, TimeSpan.FromHours(24));
+            return answer;
+        }
+
+        private static string BuildAnswerCacheKey(string userText, AiUserContext userContext)
+        {
+            var normalized = NormalizeKey(userText);
+
+            var vehicle = string.Join('|', new[]
+            {
+                userContext.VehicleType ?? string.Empty,
+                userContext.VehicleBrand ?? string.Empty,
+                userContext.VehicleModel ?? string.Empty,
+                userContext.VehicleYear?.ToString() ?? string.Empty,
+                userContext.VehicleTrim ?? string.Empty
+            });
+
+            return "ai_ans_" + normalized + "_" + NormalizeKey(vehicle);
+        }
+
+        private async Task<AiChatResponse> AskOpenAiAsync(string apiKey, string model, string userText, AiUserContext userContext)
+        {
+            var ctx = AiUserContextFormatter.BuildContextText(userContext);
+
+            var systemPrompt =
+                "Ти си AI помощник в PlugGo (приложение за електромобили и зареждане). " +
+                "Отговаряй на български, кратко, ясно и конкретно. " +
+                "Отговаряй само по теми свързани с електромобили и зареждане (ЕПС): конектори, AC/DC, kW, време за зареждане, батерии, пробег, модели ЕПС. " +
+                "Ако въпросът е извън ЕПС/зареждане – кажи, че не можеш да помогнеш извън тази тема. " +
+                "Ако потребителят пита за конектор за конкретен автомобил: прецени дали автомобилът е електрически или plug-in хибрид. " +
+                "Ако автомобилът е с двигател с вътрешно горене (не се зарежда) – кажи ясно: няма заряден конектор. " +
+                "Не измисляй факти. Ако не си сигурен – задай 1 уточняващ въпрос. " +
+                "Не предлагай станции „наблизо/около града“ и не прави локални препоръки.";
+
+            var finalUser = new StringBuilder();
+
+            if (!string.IsNullOrWhiteSpace(ctx))
+            {
+                finalUser.AppendLine("Профил на потребителя (ползвай само ако е релевантно):");
+                finalUser.AppendLine(ctx);
+                finalUser.AppendLine();
+            }
+
+            finalUser.AppendLine("Въпрос:");
+            finalUser.AppendLine(userText);
+
+            var payload = new
+            {
+                model = model,
+                temperature = 0.2,
+                max_tokens = 520,
+                messages = new object[]
                 {
-                    if (tag.Contains(t, StringComparison.OrdinalIgnoreCase) || t.Contains(tag, StringComparison.OrdinalIgnoreCase))
+                    new { role = "system", content = systemPrompt },
+                    new { role = "user", content = finalUser.ToString().Trim() }
+                }
+            };
+
+            var json = JsonSerializer.Serialize(payload);
+
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+
+            using var httpContent = new StringContent(json, Encoding.UTF8, "application/json");
+            using var resp = await client.PostAsync("https://api.openai.com/v1/chat/completions", httpContent);
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = await resp.Content.ReadAsStringAsync();
+                return new AiChatResponse
+                {
+                    Answer = $"AI error {((int)resp.StatusCode)}: {err}",
+                    Suggestions = GetQuickQuestions()
+                };
+            }
+
+            var body = await resp.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(body);
+
+            var text = doc.RootElement
+                .GetProperty("choices")[0]
+                .GetProperty("message")
+                .GetProperty("content")
+                .GetString();
+
+            text ??= "Нямам отговор в момента.";
+
+            return new AiChatResponse
+            {
+                Answer = text.Trim(),
+                Suggestions = GetQuickQuestions()
+            };
+        }
+
+        // =============================
+        // Key normalization (for KB exact match)
+        // =============================
+
+        private static string NormalizeKey(string text)
+        {
+            if (text == null)
+                return string.Empty;
+
+            var t = text.ToLowerInvariant().Trim();
+
+            // normalize some spellings (only for matching KB titles)
+            t = t.Replace("type-2", "type2");
+            t = t.Replace("type 2", "type2");
+            t = t.Replace("combo 2", "ccs2");
+            t = t.Replace("combo2", "ccs2");
+
+            var sb = new StringBuilder(t.Length);
+            var prevSpace = false;
+
+            foreach (var ch in t)
+            {
+                if (char.IsLetterOrDigit(ch))
+                {
+                    sb.Append(ch);
+                    prevSpace = false;
+                    continue;
+                }
+
+                if (char.IsWhiteSpace(ch))
+                {
+                    if (!prevSpace)
                     {
-                        score += 1;
+                        sb.Append(' ');
+                        prevSpace = true;
                     }
+                    continue;
                 }
             }
-            return score;
-        }
 
-        private static string Normalize(string text)
-        {
-            return text.ToLowerInvariant();
-        }
-
-        private static List<string> Tokenize(string text)
-        {
-            var separators = new[] { ' ', '.', ',', '!', '?', ':', ';', '-', '_', '/', '\\', '(', ')', '[', ']', '"' };
-            return text
-                .Split(separators, StringSplitOptions.RemoveEmptyEntries)
-                .Select(x => x.Trim())
-                .Where(x => x.Length >= 2)
-                .ToList();
+            return sb.ToString().Trim();
         }
     }
 }
