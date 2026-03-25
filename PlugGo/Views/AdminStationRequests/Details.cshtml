@@ -36,10 +36,39 @@
                           .Select(x => x.ToLowerInvariant()).OrderBy(x => x);
         return !aa.SequenceEqual(bb);
     }
+
     bool HoursChanged(dynamic h1, dynamic h2)
     {
         try { return Newtonsoft.Json.JsonConvert.SerializeObject(h1 ?? new { }) != Newtonsoft.Json.JsonConvert.SerializeObject(h2 ?? new { }); }
         catch { return false; }
+    }
+
+    bool PriceChanged(object? a, object? b)
+    {
+        try
+        {
+            decimal? da = a == null ? null : Convert.ToDecimal(a, CultureInfo.InvariantCulture);
+            decimal? db = b == null ? null : Convert.ToDecimal(b, CultureInfo.InvariantCulture);
+            return da != db;
+        }
+        catch
+        {
+            return !Equals(a, b);
+        }
+    }
+
+    string FormatPrice(object? value)
+    {
+        try
+        {
+            if (value == null) return "Няма данни";
+            var dec = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+            return dec.ToString("0.####", CultureInfo.InvariantCulture) + " €/kWh";
+        }
+        catch
+        {
+            return "Няма данни";
+        }
     }
 
     // промени (само при Update)
@@ -50,6 +79,7 @@
         if (Changed(orig?.Description as string, Model.Description)) changeChips.Add("Описание");
         if (CsvChanged(orig?.ConnectorTypesCsv as string, Model.ConnectorTypesCsv)) changeChips.Add("Типове конектори");
         if (HoursChanged(origHours, reqHours)) changeChips.Add("Работно време");
+        if (PriceChanged(orig?.PriceEurPerKwh, Model.PriceEurPerKwh)) changeChips.Add("Цена");
         try
         {
             var oLat = (orig?.Lat as double?)?.ToString(CultureInfo.InvariantCulture) ?? (orig?.Latitude as double?)?.ToString(CultureInfo.InvariantCulture) ?? (orig?.Lat?.ToString(CultureInfo.InvariantCulture));
@@ -73,6 +103,7 @@
     string? requestedPhotoUrl = null;
     if (Model.Photos?.Any() == true)
         requestedPhotoUrl = Url.Action("Photo", "AdminStationRequests", new { photoId = Model.Photos.OrderBy(p => p.Id).First().Id });
+
     // Fallback: ако НЯМА нова снимка в заявката, показваме текущата и вдясно
     if (string.IsNullOrWhiteSpace(requestedPhotoUrl))
         requestedPhotoUrl = currentPhotoUrl;
@@ -89,6 +120,7 @@
                   ?? (orig?.Lng?.ToString(CultureInfo.InvariantCulture));
     }
     catch { }
+
     bool hasOrigCoords = double.TryParse(latOrigStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var _)
                       && double.TryParse(lngOrigStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var _);
 }
@@ -265,6 +297,7 @@
                     <div class="mb-3"><div class="cs-chip-label">Име</div><div>@(orig?.Name as string ?? "—")</div></div>
                     <div class="mb-3"><div class="cs-chip-label">Адрес</div><div>@(orig?.Address as string ?? "—")</div></div>
                     <div class="mb-3"><div class="cs-chip-label">Описание</div><div>@(orig?.Description as string ?? "—")</div></div>
+                    <div class="mb-3"><div class="cs-chip-label">Цена</div><div>@FormatPrice(orig?.PriceEurPerKwh)</div></div>
 
                     <div class="mb-3">
                         <div class="cs-chip-label">Типове конектори</div>
@@ -329,6 +362,7 @@
                 <div class="mb-3"><div class="cs-chip-label">Име</div><div>@(string.IsNullOrWhiteSpace(Model.Name) ? "—" : Model.Name)</div></div>
                 <div class="mb-3"><div class="cs-chip-label">Адрес</div><div>@(string.IsNullOrWhiteSpace(Model.Address) ? "—" : Model.Address)</div></div>
                 <div class="mb-3"><div class="cs-chip-label">Описание</div><div>@(string.IsNullOrWhiteSpace(Model.Description) ? "—" : Model.Description)</div></div>
+                <div class="mb-3"><div class="cs-chip-label">Цена</div><div>@FormatPrice(Model.PriceEurPerKwh)</div></div>
 
                 <div class="mb-3">
                     <div class="cs-chip-label">Типове конектори</div>

@@ -14,6 +14,7 @@
         public byte[]? PhotoImageData { get; set; }
         public string? OpeningHours { get; set; }           // "Mon-Fri 9-18; Sat 10-16"
         public string? ConnectorTypesCsv { get; set; }      // "Type2,CCS,CHAdeMO"
+        public decimal? PriceEurPerKwh { get; set; }
         public StationSource Source { get; set; } = StationSource.Google;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

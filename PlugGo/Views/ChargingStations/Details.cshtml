@@ -28,6 +28,20 @@
                 </div>
 
                 <div class="mb-3">
+                    <div class="cs-chip-label">Цена</div>
+                    <div>
+                        @if (Model.PriceEurPerKwh.HasValue)
+                        {
+                            @($"{Model.PriceEurPerKwh.Value.ToString("0.####", CultureInfo.InvariantCulture)} €/kWh")
+                        }
+                        else
+                        {
+                            <span class="cs-subtle">Няма данни</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="mb-3">
                     <div class="cs-chip-label">Конектори</div>
                     @{
                         var conns = (Model.ConnectorTypesCsv ?? "")

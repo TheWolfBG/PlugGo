@@ -111,7 +111,8 @@ namespace PlugGo.Controllers
                 Lng = lng,
                 OpeningHours = vm.OpeningHours ?? "{}",
                 ConnectorTypesCsv = vm.ConnectorTypesCsv ?? "",
-                Description = vm.Description
+                Description = vm.Description,
+                PriceEurPerKwh = vm.PriceEurPerKwh
             };
 
             try

@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json;                
+using Newtonsoft.Json;
 using PlugGo.Data;
 using PlugGo.Models;
 using System;
@@ -28,6 +28,7 @@ namespace PlugGo.Controllers
 
         [JsonProperty("description")] public string? Description { get; set; }
         [JsonProperty("connectors")] public string? Connectors { get; set; }
+        [JsonProperty("priceEurPerKwh")] public decimal? PriceEurPerKwh { get; set; }
     }
 
     public class ApiStationDto
@@ -45,6 +46,7 @@ namespace PlugGo.Controllers
         [JsonProperty("connectors")] public string? Connectors { get; set; }
 
         [JsonProperty("imageUrl")] public string? ImageUrl { get; set; }
+        [JsonProperty("priceEurPerKwh")] public decimal? PriceEurPerKwh { get; set; }
     }
 
     public class MapController : Controller
@@ -56,7 +58,7 @@ namespace PlugGo.Controllers
         [HttpGet]
         public async Task<IActionResult> Index()
         {
-            var list = await LoadAppStationsAsync(); 
+            var list = await LoadAppStationsAsync();
             ViewBag.AppStationsApproved = list;
             return View();
         }
@@ -90,6 +92,7 @@ namespace PlugGo.Controllers
                     s.Address,
                     s.OpeningHours,
                     s.ConnectorTypesCsv,
+                    s.PriceEurPerKwh,
                     HasPhoto = (s.PhotoImageData != null)
                 })
                 .ToListAsync();
@@ -108,13 +111,13 @@ namespace PlugGo.Controllers
                     Opening = FormatOpeningHoursCompact(openingJson),
                     OpeningJson = openingJson,
                     Connectors = s.ConnectorTypesCsv,
+                    PriceEurPerKwh = s.PriceEurPerKwh,
                     ImageUrl = s.HasPhoto ? Url.Action(nameof(PhotoCs), "Map", new { stationId = s.Id }) : null
                 });
             }
 
             return Ok(result);
         }
-
 
         [HttpGet("map/photo/{photoId:int}")]
         public async Task<IActionResult> StationRequestPhoto(int photoId)
@@ -146,7 +149,6 @@ namespace PlugGo.Controllers
             return File(s.PhotoImageData, ct);
         }
 
-
         private async Task<List<AppStationDto>> LoadAppStationsAsync()
         {
             var fromMain = await _db.ChargingStations
@@ -164,6 +166,7 @@ namespace PlugGo.Controllers
                     s.OpeningHours,
                     s.Description,
                     s.ConnectorTypesCsv,
+                    s.PriceEurPerKwh,
                     HasPhoto = (s.PhotoImageData != null)
                 })
                 .ToListAsync();
@@ -181,7 +184,8 @@ namespace PlugGo.Controllers
                     ImageUrl = s.HasPhoto ? Url.Action(nameof(PhotoCs), "Map", new { stationId = s.Id }) : null,
                     OpeningHours = NormalizeOpeningHours(s.OpeningHours),
                     Description = s.Description,
-                    Connectors = s.ConnectorTypesCsv
+                    Connectors = s.ConnectorTypesCsv,
+                    PriceEurPerKwh = s.PriceEurPerKwh
                 });
             }
 
@@ -190,7 +194,6 @@ namespace PlugGo.Controllers
 
         private static readonly Dictionary<string, string> DayMap = new(StringComparer.OrdinalIgnoreCase)
         {
-            // EN
             ["mon"] = "mon",
             ["monday"] = "mon",
             ["tue"] = "tue",
@@ -206,7 +209,6 @@ namespace PlugGo.Controllers
             ["sun"] = "sun",
             ["sunday"] = "sun",
 
-            // BG кратки
             ["пон"] = "mon",
             ["вто"] = "tue",
             ["сря"] = "wed",
@@ -214,7 +216,7 @@ namespace PlugGo.Controllers
             ["пет"] = "fri",
             ["съб"] = "sat",
             ["нед"] = "sun",
-            // BG пълни
+
             ["понеделник"] = "mon",
             ["вторник"] = "tue",
             ["сряда"] = "wed",
@@ -244,18 +246,16 @@ namespace PlugGo.Controllers
                     using var _ = System.Text.Json.JsonDocument.Parse(fixedJson);
                     return fixedJson;
                 }
-                catch { /* падa към парсване на текст */ }
+                catch { }
             }
 
             try
             {
                 var days = Order.ToDictionary(k => k, _ => new DayEntry(), StringComparer.OrdinalIgnoreCase);
 
-                // Разделяме по ';'
                 var parts = t.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 foreach (var part in parts)
                 {
-                    // Примерно: "Пон–Пет 9-18" или "Нед 10:00-16:30"
                     var m = Regex.Match(part, @"^(?<days>[^0-9]+?)\s+(?<from>\d{1,2}(:\d{2})?)\s*[-–]\s*(?<to>\d{1,2}(:\d{2})?)$",
                         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -282,7 +282,7 @@ namespace PlugGo.Controllers
                     return JsonConvert.SerializeObject(obj);
                 }
             }
-            catch { /* ако не стане — връщаме оригинала по-долу */ }
+            catch { }
 
             return t;
 
@@ -298,14 +298,13 @@ namespace PlugGo.Controllers
 
             static IEnumerable<string> ExpandDays(string spec)
             {
-                // "Пон–Пет", "Mon-Fri", "Съб", "Нед"
                 spec = spec.Replace("—", "-").Replace("–", "-").Trim();
                 var tokens = spec.Split('-', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
                 string Map(string d)
                 {
                     var key = d.ToLowerInvariant();
                     if (DayMap.TryGetValue(key, out var v)) return v;
-                    // премахни точка: "Пон." -> "Пон"
                     key = key.TrimEnd('.');
                     return DayMap.TryGetValue(key, out v) ? v : key;
                 }
@@ -324,7 +323,6 @@ namespace PlugGo.Controllers
                     var ib = Array.IndexOf(Order, b);
                     if (ia < 0 || ib < 0) return Array.Empty<string>();
                     if (ia <= ib) return Order[ia..(ib + 1)];
-                    // wrap (напр. Fri-Mon)
                     return Order[ia..].Concat(Order[..(ib + 1)]);
                 }
 
@@ -332,7 +330,6 @@ namespace PlugGo.Controllers
             }
         }
 
-        // Компактен текст от нормализирания JSON за legacy показването
         private static string? FormatOpeningHoursCompact(string? normalizedJson)
         {
             if (string.IsNullOrWhiteSpace(normalizedJson)) return null;

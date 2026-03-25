@@ -50,6 +50,14 @@ namespace PlugGo.Data
                 .Property(x => x.PricePerKWh)
                 .HasPrecision(18, 4);
 
+            b.Entity<ChargingStation>()
+                .Property(x => x.PriceEurPerKwh)
+                .HasPrecision(18, 4);
+
+            b.Entity<StationRequest>()
+                .Property(x => x.PriceEurPerKwh)
+                .HasPrecision(18, 4);
+
             // ---- Явно nvarchar(max) за форум текстове
             b.Entity<ForumPost>()
                 .Property(x => x.Content)

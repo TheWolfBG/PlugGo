@@ -14,6 +14,7 @@
         public double Lng { get; set; }
 
         public string? OpeningHours { get; set; }
+        public decimal? PriceEurPerKwh { get; set; }
         public string? ConnectorTypesCsv { get; set; }
         public string? Description { get; set; }   
         public StationRequestAction Action { get; set; } = StationRequestAction.Create;

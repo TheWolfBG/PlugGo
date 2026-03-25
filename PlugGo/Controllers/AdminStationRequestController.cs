@@ -107,6 +107,7 @@ public class AdminStationRequestsController : Controller
                         OpeningHours = r.OpeningHours,
                         ConnectorTypesCsv = r.ConnectorTypesCsv,
                         Description = r.Description,
+                        PriceEurPerKwh = r.PriceEurPerKwh,
                         Source = StationSource.App,
 
                         // собственост и одобрение
@@ -145,6 +146,7 @@ public class AdminStationRequestsController : Controller
                     s.OpeningHours = r.OpeningHours;
                     s.ConnectorTypesCsv = r.ConnectorTypesCsv;
                     s.Description = r.Description;
+                    s.PriceEurPerKwh = r.PriceEurPerKwh;
 
                     var cover = r.Photos.OrderBy(p => p.Id).FirstOrDefault();
                     if (cover != null)

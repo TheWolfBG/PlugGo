@@ -22,6 +22,14 @@
         <div class="mb-3">
             <label class="form-label">Описание</label>
             <textarea asp-for="Description" class="form-control" rows="3" placeholder="Кратко описание, достъп, паркинг и др."></textarea>
+            <span asp-validation-for="Description" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Цена (€/kWh)</label>
+            <input asp-for="PriceEurPerKwh" class="form-control" type="number" step="0.0001" min="0" placeholder="Пример: 0.49" />
+            <span asp-validation-for="PriceEurPerKwh" class="text-danger"></span>
+            <div class="form-text">Въведи цена в евро за 1 kWh. Пример: 0.49</div>
         </div>
 
         <div class="mb-3">
