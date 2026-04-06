@@ -135,7 +135,6 @@
                     </a>
                 </li>
 
-                @* ===== Админ / Мод меню ===== *@
                 @if (showAdminMenu)
                 {
                     <li class="dropdown">
@@ -145,7 +144,6 @@
                         </a>
 
                         <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end pg-dd-menu" aria-labelledby="adminDropdown">
-                            @* --- Видимо за Admin и Owner: настоящите админ точки --- *@
                             @if (isAdmin || isOwner)
                             {
                                 <li>
@@ -164,7 +162,6 @@
                                 <li><hr class="dropdown-divider" /></li>
                             }
 
-                            @* --- Видимо за Admin, ForumModerator И Owner: Действия с форума --- *@
                             @if (isAdmin || isForumMod || isOwner)
                             {
                                 <li>
@@ -182,7 +179,6 @@
                                 </li>
                             }
 
-                            @* --- Само за Owner: управление на роли --- *@
                             @if (isOwner)
                             {
                                 <li><hr class="dropdown-divider" /></li>
@@ -205,7 +201,6 @@
                     <div class="dropdown">
                         <button class="pg-user-btn d-flex align-items-center gap-2"
                                 data-bs-toggle="dropdown" aria-expanded="false">
-                            @* ✅ НОВО: ако има снимка -> img, ако няма -> старата иконка *@
                             @if (navHasPhoto && !string.IsNullOrWhiteSpace(navPhotoUrl))
                             {
                                 <img class="pg-avatar" src="@navPhotoUrl" alt="Profile photo" />
@@ -220,10 +215,15 @@
                         </button>
 
                         <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark">
-                            <!-- ✅ НОВ: Моят профил -->
                             <li>
                                 <a class="dropdown-item" asp-controller="UserProfiles" asp-action="MyProfile">
                                     <i class="bi bi-person-badge me-2"></i>Моят профил
+                                </a>
+                            </li>
+
+                            <li>
+                                <a class="dropdown-item" asp-controller="Reservations" asp-action="Index">
+                                    <i class="bi bi-calendar2-check me-2"></i>Моите резервации
                                 </a>
                             </li>
 
@@ -232,8 +232,7 @@
                             <li>
                                 <form method="post" asp-controller="Account" asp-action="Logout">
                                     @Html.AntiForgeryToken()
-                                    <button type="submit" class="dropdown-item
-                                                        dropdown-item text-danger">
+                                    <button type="submit" class="dropdown-item text-danger">
                                         <i class="bi bi-box-arrow-right me-2"></i>Изход
                                     </button>
                                 </form>
@@ -271,7 +270,6 @@
                 async defer></script>
     }
 
-    @* LIVE badge за нови заявки (Admin + Owner) *@
     @if (isAdmin || isOwner)
     {
         <script>
@@ -302,7 +300,6 @@
         </script>
     }
 
-    @* ✅ LIVE badge за чакащи теми (Admin + ForumModerator + Owner) *@
     @if (isAdmin || isForumMod || isOwner)
     {
         <script>

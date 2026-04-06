@@ -1,51 +1,129 @@
-﻿@model PlugGo.Models.Reservation
+﻿@model IEnumerable<PlugGo.Models.Reservation>
 
 @{
-    ViewData["Title"] = "Delete";
+    ViewData["Title"] = "Моите резервации";
+    var now = DateTime.Now;
 }
 
-<h1>Delete</h1>
+<div class="container py-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">Моите резервации</h1>
+            <div class="text-secondary">Тук виждаш активните и миналите си резервации.</div>
+        </div>
 
-<h3>Are you sure you want to delete this?</h3>
-<div>
-    <h4>Reservation</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.UserId)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.UserId)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Station)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Station.Name)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.StartTime)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.StartTime)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.EndTime)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.EndTime)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Status)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Status)
-        </dd>
-    </dl>
-    
-    <form asp-action="Delete">
-        <input type="hidden" asp-for="Id" />
-        <input type="submit" value="Delete" class="btn btn-danger" /> |
-        <a asp-action="Index">Back to List</a>
-    </form>
+        <div class="d-flex gap-2 flex-wrap">
+            <a asp-controller="Map" asp-action="Index" class="btn btn-outline-light">Към картата</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Info"] != null)
+    {
+        <div class="alert alert-info">@TempData["Info"]</div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body py-5 text-center">
+                <h4 class="mb-2">Все още нямаш резервации</h4>
+                <p class="text-secondary mb-4">Избери станция от картата и направи първата си резервация.</p>
+                <a asp-controller="Map" asp-action="Index" class="btn btn-primary">Отвори картата</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var item in Model.OrderByDescending(x => x.StartTime))
+            {
+                var isPast = item.EndTime <= now;
+                var isStarted = item.StartTime <= now && item.EndTime > now;
+                var isFuture = item.StartTime > now;
+
+                var statusClass = item.Status switch
+                {
+                    PlugGo.Models.ReservationStatus.Confirmed => "bg-success-subtle text-success-emphasis",
+                    PlugGo.Models.ReservationStatus.Pending => "bg-warning-subtle text-warning-emphasis",
+                    PlugGo.Models.ReservationStatus.Cancelled => "bg-danger-subtle text-danger-emphasis",
+                    PlugGo.Models.ReservationStatus.Completed => "bg-secondary-subtle text-secondary-emphasis",
+                    _ => "bg-light text-dark"
+                };
+
+                var canCancel = item.Status != PlugGo.Models.ReservationStatus.Cancelled && isFuture;
+                var canEdit = item.Status != PlugGo.Models.ReservationStatus.Cancelled && isFuture;
+
+                <div class="col-12">
+                    <div class="card shadow-sm border-0">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                                <div>
+                                    <h4 class="mb-1">@(item.Station?.Name ?? "Станция")</h4>
+                                    <div class="text-secondary mb-2">@(item.Station?.Address ?? "Няма адрес")</div>
+
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        <span class="badge @statusClass px-3 py-2">@item.Status</span>
+
+                                        @if (isStarted)
+                                        {
+                                            <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">Текуща</span>
+                                        }
+                                        else if (isFuture)
+                                        {
+                                            <span class="badge bg-info-subtle text-info-emphasis px-3 py-2">Предстояща</span>
+                                        }
+                                        else if (isPast)
+                                        {
+                                            <span class="badge bg-dark-subtle text-dark-emphasis px-3 py-2">Изминала</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="text-md-end">
+                                    <div><strong>Дата:</strong> @item.StartTime.ToString("dd.MM.yyyy")</div>
+                                    <div><strong>Начало:</strong> @item.StartTime.ToString("HH:mm")</div>
+                                    <div><strong>Край:</strong> @item.EndTime.ToString("HH:mm")</div>
+                                </div>
+                            </div>
+
+                            <hr />
+
+                            <div class="d-flex flex-wrap gap-2">
+                                @if (canEdit)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-primary">
+                                        Редактирай
+                                    </a>
+                                }
+
+                                @if (canCancel)
+                                {
+                                    <form asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger"
+                                                onclick="return confirm('Сигурен ли си, че искаш да откажеш тази резервация?');">
+                                            Откажи
+                                        </button>
+                                    </form>
+                                }
+
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-secondary">
+                                    Детайли
+                                </a>
+
+                                <a asp-controller="Map" asp-action="Index" class="btn btn-outline-light">
+                                    Към картата
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
 </div>

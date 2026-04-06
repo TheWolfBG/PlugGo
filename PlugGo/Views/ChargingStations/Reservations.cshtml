@@ -1,0 +1,203 @@
+﻿@model IEnumerable<PlugGo.Models.Reservation>
+@using PlugGo.Models
+
+@{
+    ViewData["Title"] = "Резервации на станцията";
+    var now = DateTime.Now;
+    var station = ViewBag.Station as PlugGo.Models.ChargingStation;
+    var userEmails = ViewBag.UserEmails as Dictionary<string, string> ?? new Dictionary<string, string>();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/station-reservations.css" asp-append-version="true" />
+}
+
+<div class="station-res-page">
+    <div class="station-res-hero compact">
+        <div class="station-res-hero__content">
+            <div class="station-res-hero__heading">
+                <div>
+                    <h1 class="station-res-hero__title">Резервации на станцията</h1>
+                    <div class="station-res-hero__subtitle">@(station?.Name ?? "Станция")</div>
+                </div>
+            </div>
+
+            <div class="station-res-hero__meta">
+                <span><i class="bi bi-geo-alt"></i> @(string.IsNullOrWhiteSpace(station?.Address) ? "Няма адрес" : station!.Address)</span>
+                <span><i class="bi bi-pin-map"></i> @(station is null ? "—" : $"{station.Lat}, {station.Lng}")</span>
+            </div>
+        </div>
+
+        <div class="station-res-hero__actions">
+            <a asp-action="Index" class="sr-btn sr-btn--primary">
+                <i class="bi bi-arrow-left"></i>
+                <span>Назад към моите станции</span>
+            </a>
+        </div>
+    </div>
+
+    <div class="station-res-filters">
+        <button type="button" class="sr-filter active" data-filter="all">Всички</button>
+        <button type="button" class="sr-filter" data-filter="upcoming">Предстоящи</button>
+        <button type="button" class="sr-filter" data-filter="active">Активни</button>
+        <button type="button" class="sr-filter" data-filter="past">Приключили</button>
+        <button type="button" class="sr-filter" data-filter="cancelled">Отказани</button>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="station-res-empty">
+            <div class="station-res-empty__icon">
+                <i class="bi bi-calendar-x"></i>
+            </div>
+            <h2>Все още няма резервации</h2>
+            <p>Когато потребители резервират тази станция, те ще се покажат тук.</p>
+        </div>
+    }
+    else
+    {
+        <div class="station-res-grid">
+            @foreach (var item in Model)
+            {
+                var isCancelled = item.Status == ReservationStatus.Cancelled;
+                var isPast = !isCancelled && item.EndTime <= now;
+                var isActive = !isCancelled && item.StartTime <= now && item.EndTime > now;
+                var isUpcoming = !isCancelled && item.StartTime > now;
+
+                var phaseClass = isCancelled ? "cancelled" : isActive ? "live" : isUpcoming ? "upcoming" : "past";
+                var phaseText = isCancelled ? "Отказана" : isActive ? "Активна" : isUpcoming ? "Предстояща" : "Приключила";
+
+                var statusText = item.Status switch
+                {
+                    ReservationStatus.Confirmed => "Потвърдена",
+                    ReservationStatus.Pending => "Чакаща",
+                    ReservationStatus.Cancelled => "Отказана",
+                    ReservationStatus.Completed => "Приключена",
+                    _ => "Неизвестно"
+                };
+
+                var statusClass = item.Status switch
+                {
+                    ReservationStatus.Confirmed => "confirmed",
+                    ReservationStatus.Pending => "pending",
+                    ReservationStatus.Cancelled => "cancelled",
+                    ReservationStatus.Completed => "completed",
+                    _ => "default"
+                };
+
+                var duration = item.EndTime - item.StartTime;
+                var durationText = duration.TotalHours >= 1
+                ? $"{(int)duration.TotalHours} ч. {duration.Minutes} мин."
+                : $"{duration.Minutes} мин.";
+
+                var userEmail = userEmails.TryGetValue(item.UserId, out var email)
+                ? email
+                : "Няма имейл";
+
+                <article class="sr-card"
+                         data-status="@item.Status"
+                         data-phase="@phaseClass">
+                    <div class="sr-card__glow"></div>
+
+                    <div class="sr-card__top">
+                        <div>
+                            <div class="sr-card__eyebrow">Резервация</div>
+                            <h2 class="sr-card__title">@(station?.Name ?? item.Station?.Name ?? "Станция")</h2>
+                            <div class="sr-card__user">
+                                <i class="bi bi-envelope-at-fill"></i>
+                                <span>Потребител: @userEmail</span>
+                            </div>
+                        </div>
+
+                        <div class="sr-card__badges">
+                            <span class="sr-badge-phase sr-badge-phase--@phaseClass">@phaseText</span>
+                            <span class="sr-badge-status sr-badge-status--@statusClass">@statusText</span>
+                        </div>
+                    </div>
+
+                    <div class="sr-card__body">
+                        <div class="sr-stat">
+                            <div class="sr-stat__icon">
+                                <i class="bi bi-calendar-event"></i>
+                            </div>
+                            <div class="sr-stat__content">
+                                <span class="sr-stat__label">Дата</span>
+                                <span class="sr-stat__value">@item.StartTime.ToString("dd.MM.yyyy")</span>
+                            </div>
+                        </div>
+
+                        <div class="sr-stat">
+                            <div class="sr-stat__icon">
+                                <i class="bi bi-clock-history"></i>
+                            </div>
+                            <div class="sr-stat__content">
+                                <span class="sr-stat__label">Начало</span>
+                                <span class="sr-stat__value">@item.StartTime.ToString("HH:mm")</span>
+                            </div>
+                        </div>
+
+                        <div class="sr-stat">
+                            <div class="sr-stat__icon">
+                                <i class="bi bi-clock"></i>
+                            </div>
+                            <div class="sr-stat__content">
+                                <span class="sr-stat__label">Край</span>
+                                <span class="sr-stat__value">@item.EndTime.ToString("HH:mm")</span>
+                            </div>
+                        </div>
+
+                        <div class="sr-stat">
+                            <div class="sr-stat__icon">
+                                <i class="bi bi-hourglass-split"></i>
+                            </div>
+                            <div class="sr-stat__content">
+                                <span class="sr-stat__label">Продължителност</span>
+                                <span class="sr-stat__value">@durationText</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const buttons = document.querySelectorAll('.sr-filter');
+            const cards = document.querySelectorAll('.sr-card');
+
+            function applyFilter(filter) {
+                cards.forEach(card => {
+                    const phase = card.dataset.phase;
+                    const status = card.dataset.status;
+
+                    let show = false;
+
+                    if (filter === 'all') {
+                        show = true;
+                    } else if (filter === 'upcoming') {
+                        show = phase === 'upcoming';
+                    } else if (filter === 'active') {
+                        show = phase === 'live';
+                    } else if (filter === 'past') {
+                        show = phase === 'past';
+                    } else if (filter === 'cancelled') {
+                        show = status === 'Cancelled';
+                    }
+
+                    card.style.display = show ? '' : 'none';
+                });
+            }
+
+            buttons.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    buttons.forEach(x => x.classList.remove('active'));
+                    this.classList.add('active');
+                    applyFilter(this.dataset.filter);
+                });
+            });
+        })();
+    </script>
+}

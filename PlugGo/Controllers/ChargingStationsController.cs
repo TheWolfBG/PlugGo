@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using PlugGo.Data;
 using PlugGo.Models;
 using Microsoft.AspNetCore.Http;
-using System.Text.Json; // <-- за валидиране на OpeningHours
+using System.Text.Json;
 using System.Globalization;
 
 namespace PlugGo.Controllers
@@ -44,7 +44,47 @@ namespace PlugGo.Controllers
             return View(items);
         }
 
-        // Детайли (само собственик или админ)
+        [HttpGet]
+        public async Task<IActionResult> Reservations(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var station = await _context.ChargingStations
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == id.Value);
+
+            if (station == null) return NotFound();
+
+            var userId = _userManager.GetUserId(User);
+            var isAdmin = User.IsInRole("Admin");
+
+            if (!isAdmin && station.OwnerId != userId)
+                return Forbid();
+
+            var reservations = await _context.Reservations
+                .AsNoTracking()
+                .Include(r => r.Station)
+                .Where(r => r.StationId == station.Id)
+                .OrderByDescending(r => r.StartTime)
+                .ToListAsync();
+
+            var reservationUserIds = reservations
+                .Select(r => r.UserId)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
+
+            var userEmails = await _context.Users
+                .AsNoTracking()
+                .Where(u => reservationUserIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.Email ?? "Няма имейл");
+
+            ViewBag.Station = station;
+            ViewBag.UserEmails = userEmails;
+
+            return View(reservations);
+        }
+
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null) return NotFound();
@@ -74,7 +114,6 @@ namespace PlugGo.Controllers
             if (!User.IsInRole("Admin") && station.OwnerId != _userManager.GetUserId(User))
                 return Forbid();
 
-            // NEW: флаг към изгледа – има ли чакаща заявка за този потребител и станция
             var uid = _userManager.GetUserId(User)!;
             ViewBag.HasPending = await _context.StationRequests
                 .AnyAsync(r => r.ChargingStationId == station.Id
@@ -101,7 +140,6 @@ namespace PlugGo.Controllers
             if (!User.IsInRole("Admin") && live.OwnerId != _userManager.GetUserId(User))
                 return Forbid();
 
-            // --- Блокирай, ако вече има чакаща заявка за тази станция от този потребител
             var uid = _userManager.GetUserId(User)!;
             var hasPending = await _context.StationRequests
                 .AnyAsync(r => r.ChargingStationId == live.Id
@@ -113,14 +151,11 @@ namespace PlugGo.Controllers
                 return RedirectToAction(nameof(Edit), new { id });
             }
 
-            // --- Игнорирай небиндвани полета
             ModelState.Remove(nameof(ChargingStation.OwnerId));
             ModelState.Remove(nameof(ChargingStation.IsApproved));
             ModelState.Remove(nameof(ChargingStation.Source));
             ModelState.Remove(nameof(ChargingStation.CreatedAt));
 
-            // --- Културно безопасно парсване на Lat/Lng (точка/запетая)
-            // Ако binder-ът е върнал 0, пробваме ръчно от Request.Form с InvariantCulture.
             if ((form.Lat == 0 || form.Lng == 0) && Request.Form.ContainsKey("Lat"))
             {
                 if (double.TryParse(Request.Form["Lat"].ToString().Replace(',', '.'),
@@ -132,14 +167,12 @@ namespace PlugGo.Controllers
                     form.Lng = lngParsed;
             }
 
-            // Ако и след това координатите са нула (липсват), ползваме текущите – няма да падне логиката
             if (form.Lat == 0 && form.Lng == 0)
             {
                 form.Lat = live.Lat;
                 form.Lng = live.Lng;
             }
 
-            // --- Нормализиране на стрингове (без null)
             static string clean(string? s) => (s ?? string.Empty).Trim();
 
             var safeName = string.IsNullOrWhiteSpace(form.Name) ? clean(live.Name) : clean(form.Name);
@@ -148,7 +181,6 @@ namespace PlugGo.Controllers
             var safeConnectors = clean(form.ConnectorTypesCsv);
             var safeDescription = string.IsNullOrWhiteSpace(form.Description) ? live.Description : form.Description;
 
-            // --- Стриктна валидация на работното време (ако не е 24/7)
             var ohCheck = ValidateOpeningHoursStrict(safeOpening);
             if (!ohCheck.ok)
             {
@@ -156,7 +188,6 @@ namespace PlugGo.Controllers
                 return RedirectToAction(nameof(Edit), new { id });
             }
 
-            // --- Проверка „няма промени“ (с по-широк епсилон за координати)
             static bool same(string a, string b) =>
                 string.Equals(a?.Trim() ?? "", b?.Trim() ?? "", StringComparison.Ordinal);
 
@@ -178,14 +209,13 @@ namespace PlugGo.Controllers
                 return RedirectToAction(nameof(Edit), new { id });
             }
 
-            // --- Създай заявка за промяна
             var req = new StationRequest
             {
                 Action = StationRequestAction.Update,
                 ChargingStationId = live.Id,
                 UserId = uid,
                 Name = safeName,
-                Address = safeAddress,      // никога null
+                Address = safeAddress,
                 Lat = form.Lat,
                 Lng = form.Lng,
                 OpeningHours = safeOpening,
@@ -196,7 +226,6 @@ namespace PlugGo.Controllers
 
             _context.StationRequests.Add(req);
 
-            // --- Снимка (по избор)
             if (photo is { Length: > 0 } && photo.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             {
                 const long max = 10 * 1024 * 1024;
@@ -220,7 +249,6 @@ namespace PlugGo.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-
         [HttpGet]
         public async Task<IActionResult> Delete(int? id)
         {
@@ -232,7 +260,6 @@ namespace PlugGo.Controllers
             if (!User.IsInRole("Admin") && station.OwnerId != _userManager.GetUserId(User))
                 return Forbid();
 
-            // NEW: флаг към изгледа – има ли чакаща заявка (за да се деактивира бутонът в UI)
             var uid = _userManager.GetUserId(User)!;
             ViewBag.HasPending = await _context.StationRequests
                 .AnyAsync(r => r.ChargingStationId == station.Id
@@ -254,7 +281,6 @@ namespace PlugGo.Controllers
 
             var uid = _userManager.GetUserId(User)!;
 
-            // NEW: забрана за нова заявка при чакаща
             var hasPending = await _context.StationRequests
                 .AnyAsync(r => r.ChargingStationId == station.Id
                                && r.UserId == uid
@@ -292,14 +318,12 @@ namespace PlugGo.Controllers
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None, Duration = 0)]
         public async Task<IActionResult> Photo(int id)
         {
-            // 0) вземи станцията – нужна е за fallback по координати
             var station = await _context.ChargingStations
                 .AsNoTracking()
                 .FirstOrDefaultAsync(s => s.Id == id);
 
             if (station == null) return NotFound();
 
-            // 1) Одобрени заявки с вързан ChargingStationId
             var approvedLinked = await _context.StationRequests
                 .AsNoTracking()
                 .Where(r => r.ChargingStationId == id && r.Status == StationRequestStatus.Approved)
@@ -311,7 +335,6 @@ namespace PlugGo.Controllers
             if (approvedLinked != null)
                 return FileNoCache(approvedLinked.ImageData, approvedLinked.ContentType ?? "image/jpeg");
 
-            // 2) Одобрени заявки без вързан Id, но близо до координатите (~100 m)
             const double bbox = 0.002;
             var nearbyApprovedWithPhotos = await _context.StationRequests
                 .AsNoTracking()
@@ -320,7 +343,8 @@ namespace PlugGo.Controllers
                             && Math.Abs(r.Lat - station.Lat) <= bbox
                             && Math.Abs(r.Lng - station.Lng) <= bbox)
                 .OrderByDescending(r => r.CreatedAt)
-                .Select(r => new {
+                .Select(r => new
+                {
                     r.Id,
                     r.Lat,
                     r.Lng,
@@ -339,7 +363,6 @@ namespace PlugGo.Controllers
                     return FileNoCache(nearest.Photo.ImageData, nearest.Photo.ContentType ?? "image/jpeg");
             }
 
-            // 3) Последна снимка от каквато и да е заявка за тази станция
             var anyLinked = await _context.StationRequests
                 .AsNoTracking()
                 .Where(r => r.ChargingStationId == id && r.Photos.Any())
@@ -351,12 +374,12 @@ namespace PlugGo.Controllers
             if (anyLinked != null)
                 return FileNoCache(anyLinked.ImageData, anyLinked.ContentType ?? "image/jpeg");
 
-            // 4) По-широк радиус (~500 m)
             var broader = await _context.StationRequests
                 .AsNoTracking()
                 .Where(r => r.Status == StationRequestStatus.Approved && r.Photos.Any())
                 .OrderByDescending(r => r.CreatedAt)
-                .Select(r => new {
+                .Select(r => new
+                {
                     r.Id,
                     r.Lat,
                     r.Lng,
@@ -378,7 +401,6 @@ namespace PlugGo.Controllers
             return NotFound();
         }
 
-        // Помощник – без кеш за снимките
         private FileContentResult FileNoCache(byte[] data, string contentType)
         {
             Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
@@ -387,10 +409,9 @@ namespace PlugGo.Controllers
             return File(data, contentType);
         }
 
-        // Помощник – разстояние в метри (Хавърсайн)
         private static double HaversineMeters(double lat1, double lon1, double lat2, double lon2)
         {
-            const double R = 6371000.0; // Earth radius meters
+            const double R = 6371000.0;
             double dLat = (lat2 - lat1) * Math.PI / 180.0;
             double dLon = (lon2 - lon1) * Math.PI / 180.0;
             double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
@@ -400,8 +421,6 @@ namespace PlugGo.Controllers
             return R * c;
         }
 
-        // ==== NEW: Валидиране на работното време (JSON от фронта) ====
-        // Очакван формат: { "is247": true/false, "days": { "mon":{open,bool,from?,to?}, ... } }
         private static (bool ok, string? msg) ValidateOpeningHoursStrict(string json)
         {
             if (string.IsNullOrWhiteSpace(json))

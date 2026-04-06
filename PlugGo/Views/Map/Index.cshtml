@@ -48,14 +48,14 @@
 
     <script>
         const MIN_ZOOM_TO_SEARCH = 11;
-        const EV_TYPE='electric_vehicle_charging_station';
-        const KW=['заряд','charging','charge','електричес','електромоб',' ev','ev ','plug','зареждане'];
+        const EV_TYPE = 'electric_vehicle_charging_station';
+        const KW = ['заряд', 'charging', 'charge', 'електричес', 'електромоб', ' ev', 'ev ', 'plug', 'зареждане'];
 
-        let map, places, autocomplete, geocoder, cluster=null;
+        let map, places, autocomplete, geocoder, cluster = null;
         const markersById = new Map();
         const markersApp = new Map();
         let inflightId = 0, fetching = false;
-        let lastViewport = { center:null, zoom:null };
+        let lastViewport = { center: null, zoom: null };
 
         let userMarker = null;
         let userPulseCircle = null;
@@ -63,7 +63,7 @@
         let manualMode = false;
         let userOriginSource = 'none';
 
-        const sources = ["Всички","Google","App"];
+        const sources = ["Всички", "Google", "App"];
         let sourceIndex = 0;
 
         let lastGoodFix = null;
@@ -72,21 +72,21 @@
             if (raw) lastGoodFix = JSON.parse(raw);
         } catch {}
 
-        function setBusy(b,t){
-            fetching=b;
-            document.getElementById('spin').style.display=b?'inline-block':'none';
-            if(t) document.getElementById('statusText').textContent=t;
+        function setBusy(b, t) {
+            fetching = b;
+            document.getElementById('spin').style.display = b ? 'inline-block' : 'none';
+            if (t) document.getElementById('statusText').textContent = t;
         }
 
-        function showZoomHint(){
+        function showZoomHint() {
             document.getElementById('statusText').textContent = `Увеличете към град (zoom ≥ ${MIN_ZOOM_TO_SEARCH}), за да видите станции.`;
         }
 
-        function debounce(fn,d){
+        function debounce(fn, d) {
             let t;
-            return (...a)=>{
+            return (...a) => {
                 clearTimeout(t);
-                t=setTimeout(()=>fn(...a), d);
+                t = setTimeout(() => fn(...a), d);
             };
         }
 
@@ -97,7 +97,7 @@
                 if (!t) return null;
                 if (/^(24\/7|24h|24ч|нонстоп|nonstop)$/i.test(t)) return { is247: true };
                 if (t.startsWith('{') || t.startsWith('[')) {
-                    try { return JSON.parse(t.replace(/'/g,'"')); }
+                    try { return JSON.parse(t.replace(/'/g, '"')); }
                     catch { return { text: t }; }
                 }
                 return { text: t };
@@ -125,7 +125,7 @@
             }
 
             if (v.text) {
-                const safe = String(v.text).replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                const safe = String(v.text).replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 return `
                   <div class="iw-hours">
                     <button class="iw-hours__toggle" type="button" data-action="toggle-hours">
@@ -139,7 +139,7 @@
             }
 
             const days = (v.days || v.week || {});
-            const order = [['mon','Пон'],['tue','Вто'],['wed','Сря'],['thu','Чет'],['fri','Пет'],['sat','Съб'],['sun','Нед']];
+            const order = [['mon', 'Пон'], ['tue', 'Вто'], ['wed', 'Сря'], ['thu', 'Чет'], ['fri', 'Пет'], ['sat', 'Съб'], ['sun', 'Нед']];
             const rows = order.map(([k, lab]) => {
                 const d = days[k] ?? days[k?.toUpperCase?.()] ?? null;
                 if (!d) return `<tr><th>${lab}</th><td>—</td></tr>`;
@@ -147,8 +147,8 @@
                 if (typeof d === 'boolean') return `<tr><th>${lab}</th><td>${d ? 'Отворено' : 'Затворено'}</td></tr>`;
                 const a = Array.isArray(d) ? d[0] : d;
                 const from = a?.from ?? a?.open ?? a?.start ?? '';
-                const to   = a?.to   ?? a?.close ?? a?.end   ?? '';
-                const val  = (from && to) ? `${from} – ${to}` : '—';
+                const to = a?.to ?? a?.close ?? a?.end ?? '';
+                const val = (from && to) ? `${from} – ${to}` : '—';
                 return `<tr><th>${lab}</th><td>${val}</td></tr>`;
             }).join('');
 
@@ -166,56 +166,56 @@
               </div>`;
         }
 
-        function inBounds(bounds, loc){
-            return loc.lat()<=bounds.getNorthEast().lat() && loc.lat()>=bounds.getSouthWest().lat()
-                && loc.lng()<=bounds.getNorthEast().lng() && loc.lng()>=bounds.getSouthWest().lng();
+        function inBounds(bounds, loc) {
+            return loc.lat() <= bounds.getNorthEast().lat() && loc.lat() >= bounds.getSouthWest().lat()
+                && loc.lng() <= bounds.getNorthEast().lng() && loc.lng() >= bounds.getSouthWest().lng();
         }
 
-        function dist(a,b){
-            const R=6371000,toRad=v=>v*Math.PI/180;
-            const dφ=toRad(b.lat()-a.lat()),dλ=toRad(b.lng()-a.lng());
-            const A=Math.sin(dφ/2)**2+Math.cos(toRad(a.lat()))*Math.cos(toRad(b.lat()))*Math.sin(dλ/2)**2;
-            return 2*R*Math.asin(Math.sqrt(A));
+        function dist(a, b) {
+            const R = 6371000, toRad = v => v * Math.PI / 180;
+            const dφ = toRad(b.lat() - a.lat()), dλ = toRad(b.lng() - a.lng());
+            const A = Math.sin(dφ / 2) ** 2 + Math.cos(toRad(a.lat())) * Math.cos(toRad(b.lat())) * Math.sin(dλ / 2) ** 2;
+            return 2 * R * Math.asin(Math.sqrt(A));
         }
 
-        function viewportRadius(b){
-            const c=b.getCenter(),ne=b.getNorthEast(),sw=b.getSouthWest();
-            const nw=new google.maps.LatLng(ne.lat(),sw.lng()),se=new google.maps.LatLng(sw.lat(),ne.lng());
-            return Math.min(Math.max(Math.ceil(Math.max(dist(c,ne),dist(c,sw),dist(c,nw),dist(c,se))*1.05),1500),50000);
+        function viewportRadius(b) {
+            const c = b.getCenter(), ne = b.getNorthEast(), sw = b.getSouthWest();
+            const nw = new google.maps.LatLng(ne.lat(), sw.lng()), se = new google.maps.LatLng(sw.lat(), ne.lng());
+            return Math.min(Math.max(Math.ceil(Math.max(dist(c, ne), dist(c, sw), dist(c, nw), dist(c, se)) * 1.05), 1500), 50000);
         }
 
-        function movedMeaningfully(){
-            const b=map.getBounds();
-            if(!b) return false;
-            if(!lastViewport.center) return true;
-            const moved=dist(lastViewport.center,b.getCenter())>viewportRadius(b)*0.3;
-            return moved || lastViewport.zoom!==map.getZoom();
+        function movedMeaningfully() {
+            const b = map.getBounds();
+            if (!b) return false;
+            if (!lastViewport.center) return true;
+            const moved = dist(lastViewport.center, b.getCenter()) > viewportRadius(b) * 0.3;
+            return moved || lastViewport.zoom !== map.getZoom();
         }
 
-        function rememberViewport(){
-            const b=map.getBounds();
-            if(!b) return;
-            lastViewport={center:b.getCenter(),zoom:map.getZoom()};
+        function rememberViewport() {
+            const b = map.getBounds();
+            if (!b) return;
+            lastViewport = { center: b.getCenter(), zoom: map.getZoom() };
         }
 
-        const pinSvg = (fill='#12b8a6') =>
-            `data:image/svg+xml;utf8,`+encodeURIComponent(`
+        const pinSvg = (fill = '#12b8a6') =>
+            `data:image/svg+xml;utf8,` + encodeURIComponent(`
             <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 64 64">
               <defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,.25)"/></filter></defs>
               <g filter="url(#s)"><path d="M32 60s18-19 18-32A18 18 0 1 0 14 28c0 13 18 32 18 32z" fill="${fill}" stroke="white" stroke-width="2"/><circle cx="32" cy="28" r="7" fill="white"/></g>
             </svg>`);
 
-        function getOrCreateMarker(place){
+        function getOrCreateMarker(place) {
             let m = markersById.get(place.place_id);
             if (m) return m;
 
             m = new google.maps.Marker({
                 position: place.geometry.location,
                 title: place.name,
-                icon:{url:pinSvg('#3B82F6'), scaledSize:new google.maps.Size(36,36), anchor:new google.maps.Point(18,36)},
-                opacity:0, map
+                icon: { url: pinSvg('#3B82F6'), scaledSize: new google.maps.Size(36, 36), anchor: new google.maps.Point(18, 36) },
+                opacity: 0, map
             });
-            requestAnimationFrame(()=>m.setOpacity(1));
+            requestAnimationFrame(() => m.setOpacity(1));
 
             const addr = place.vicinity || place.formatted_address || '—';
             const coords = `${place.geometry.location.lat().toFixed(5)}, ${place.geometry.location.lng().toFixed(5)}`;
@@ -238,15 +238,15 @@
 
             const info = new google.maps.InfoWindow({ content: html, pixelOffset: new google.maps.Size(0, -8) });
             info.addListener('domready', () => bindInfoWindowInteractions(info));
-            m.addListener('click',()=>info.open({map,anchor:m}));
-            markersById.set(place.place_id,m);
+            m.addListener('click', () => info.open({ map, anchor: m }));
+            markersById.set(place.place_id, m);
             return m;
         }
 
-        function createOrUpdateAppMarkers(){
+        function createOrUpdateAppMarkers() {
             if (!Array.isArray(appStations)) return;
 
-            for (const s of appStations){
+            for (const s of appStations) {
                 if (!s || typeof s.lat !== 'number' || typeof s.lng !== 'number') continue;
                 if (markersApp.has(s.id)) continue;
 
@@ -254,19 +254,21 @@
                 const m = new google.maps.Marker({
                     position: pos,
                     title: s.name || 'App станция',
-                    icon:{ url: pinSvg('#10B981'), scaledSize: new google.maps.Size(36,36), anchor: new google.maps.Point(18,36) },
-                    map, opacity:0
+                    icon: { url: pinSvg('#10B981'), scaledSize: new google.maps.Size(36, 36), anchor: new google.maps.Point(18, 36) },
+                    map, opacity: 0
                 });
-                requestAnimationFrame(()=>m.setOpacity(1));
+                requestAnimationFrame(() => m.setOpacity(1));
 
-                const safe = v => (v ? String(v).replace(/</g,'&lt;').replace(/>/g,'&gt;') : '');
+                const safe = v => (v ? String(v).replace(/</g, '&lt;').replace(/>/g, '&gt;') : '');
                 const coords = `${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
-                const desc   = safe(s.description) || '—';
-                const chips  = (safe(s.connectors)||'').split(',').map(c=>c.trim()).filter(Boolean).map(c=>`<span class="iw-chip">${c}</span>`).join('');
+                const desc = safe(s.description) || '—';
+                const chips = (safe(s.connectors) || '').split(',').map(c => c.trim()).filter(Boolean).map(c => `<span class="iw-chip">${c}</span>`).join('');
                 const hoursHtml = buildHoursHtml(s.openingHours);
                 const price = s.priceEurPerKwh != null && s.priceEurPerKwh !== ''
-                    ? `${Number(s.priceEurPerKwh).toFixed(4).replace(/\.?0+$/,'')} €/kWh`
+                    ? `${Number(s.priceEurPerKwh).toFixed(4).replace(/\.?0+$/, '')} €/kWh`
                     : 'Няма данни';
+
+                const localStationId = encodeURIComponent(String(s.id).replace('cs_', ''));
 
                 const html = `
                   <div class="iw-card">
@@ -288,8 +290,13 @@
                       </div>
                     </div>
 
-                    <div class="iw-footer">
-                      <a class="iw-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coords)}" target="_blank" rel="noopener">Отвори в Google Maps</a>
+                    <div class="iw-footer" style="display:flex; gap:10px; flex-wrap:wrap;">
+                      <a class="iw-btn" style="background:linear-gradient(135deg,#16c47f,#11998e); border:none;" href="/Reservations/Create?stationId=${localStationId}">
+                        Резервирай
+                      </a>
+                      <a class="iw-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coords)}" target="_blank" rel="noopener">
+                        Отвори в Google Maps
+                      </a>
                     </div>
                   </div>`;
 
@@ -302,15 +309,15 @@
 
         function bindInfoWindowInteractions(info) {
             const cards = document.querySelectorAll('.gm-style .gm-style-iw-c .iw-card');
-            const card  = cards.length ? cards[cards.length - 1] : null;
+            const card = cards.length ? cards[cards.length - 1] : null;
             if (!card) return;
 
             const x = card.querySelector('.iw-x');
             if (x) x.onclick = () => info.close();
 
-            const toggle  = card.querySelector('[data-action="toggle-hours"]');
+            const toggle = card.querySelector('[data-action="toggle-hours"]');
             const content = card.querySelector('[data-hours-content]');
-            const chev    = card.querySelector('.iw-hours__chev');
+            const chev = card.querySelector('.iw-hours__chev');
 
             if (content && !content.classList.contains('open')) {
                 content.classList.add('open');
@@ -328,12 +335,12 @@
                 });
             }
 
-            const events = ['wheel','mousewheel','DOMMouseScroll','touchmove'];
+            const events = ['wheel', 'mousewheel', 'DOMMouseScroll', 'touchmove'];
 
             const scrollers = card.querySelectorAll('.iw-scroll');
             const stopOnly = (e) => e.stopPropagation();
             scrollers.forEach(el => {
-                ['wheel','mousewheel','DOMMouseScroll'].forEach(ev => {
+                ['wheel', 'mousewheel', 'DOMMouseScroll'].forEach(ev => {
                     el.addEventListener(ev, stopOnly, { passive: true });
                 });
                 el.addEventListener('touchmove', stopOnly, { passive: true });
@@ -341,44 +348,44 @@
 
             if (content) {
                 const block = (e) => { e.stopPropagation(); e.preventDefault(); };
-                events.forEach(ev => content.addEventListener(ev, block, { passive:false }));
+                events.forEach(ev => content.addEventListener(ev, block, { passive: false }));
             }
         }
 
-        function escapeHtml(t){
-            return (t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        function escapeHtml(t) {
+            return (t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
 
-        function applyVisibilityByFilter(){
-            const b=map.getBounds();
+        function applyVisibilityByFilter() {
+            const b = map.getBounds();
             const mode = sources[sourceIndex];
 
-            markersById.forEach(m=>{
+            markersById.forEach(m => {
                 const vis = (!b) ? true : inBounds(b, m.getPosition());
-                const show = (mode==='Всички' || mode==='Google') && vis;
+                const show = (mode === 'Всички' || mode === 'Google') && vis;
                 if (m.getVisible() !== show) m.setVisible(show);
             });
 
-            markersApp.forEach(m=>{
+            markersApp.forEach(m => {
                 const vis = (!b) ? true : inBounds(b, m.getPosition());
-                const show = (mode==='Всички' || mode==='App') && vis;
+                const show = (mode === 'Всички' || mode === 'App') && vis;
                 if (m.getVisible() !== show) m.setVisible(show);
             });
 
             refreshCluster();
         }
 
-        function hideAllStationMarkers(){
-            markersById.forEach(m=>m.setVisible(false));
-            markersApp.forEach(m=>m.setVisible(false));
+        function hideAllStationMarkers() {
+            markersById.forEach(m => m.setVisible(false));
+            markersApp.forEach(m => m.setVisible(false));
             refreshCluster();
         }
 
-        function refreshCluster(){
+        function refreshCluster() {
             const hasMC = !!(window.markerClusterer && window.markerClusterer.MarkerClusterer);
             if (!hasMC) return;
             const allMarkers = [...Array.from(markersById.values()), ...Array.from(markersApp.values())];
-            if(!cluster){
+            if (!cluster) {
                 cluster = new markerClusterer.MarkerClusterer({ map, markers: allMarkers });
             } else {
                 cluster.clearMarkers();
@@ -386,40 +393,40 @@
             }
         }
 
-        function isStrictEV(p){
+        function isStrictEV(p) {
             return Array.isArray(p?.types) && p.types.includes(EV_TYPE);
         }
 
-        function looksLikeEV(p){
-            if(isStrictEV(p)) return true;
-            const hay=((p.name||'')+' '+(p.vicinity||p.formatted_address||'')).toLowerCase();
-            return KW.some(k=>hay.includes(k));
+        function looksLikeEV(p) {
+            if (isStrictEV(p)) return true;
+            const hay = ((p.name || '') + ' ' + (p.vicinity || p.formatted_address || '')).toLowerCase();
+            return KW.some(k => hay.includes(k));
         }
 
-        function nearby(req){
-            return new Promise(res=>{
-                places.nearbySearch(req,(results,status,pagination)=>{
-                    res({results:results||[], status, pagination});
+        function nearby(req) {
+            return new Promise(res => {
+                places.nearbySearch(req, (results, status, pagination) => {
+                    res({ results: results || [], status, pagination });
                 });
             });
         }
 
-        function textSearch(req){
-            return new Promise(res=>{
-                places.textSearch(req,(results,status,pagination)=>{
-                    res({results:results||[], status, pagination});
+        function textSearch(req) {
+            return new Promise(res => {
+                places.textSearch(req, (results, status, pagination) => {
+                    res({ results: results || [], status, pagination });
                 });
             });
         }
 
-        function onIdle(){
-            if (map.getZoom() < MIN_ZOOM_TO_SEARCH){
+        function onIdle() {
+            if (map.getZoom() < MIN_ZOOM_TO_SEARCH) {
                 showZoomHint();
                 hideAllStationMarkers();
                 return;
             }
 
-            if (sources[sourceIndex]==='App'){
+            if (sources[sourceIndex] === 'App') {
                 applyVisibilityByFilter();
                 return;
             }
@@ -432,23 +439,23 @@
             fetchViewportStrictThenFallback(map.getBounds());
         }
 
-        async function fetchViewportStrictThenFallback(bounds){
-            if(fetching) return;
-            setBusy(true,'Търся зарядни…');
-            const runId=++inflightId;
+        async function fetchViewportStrictThenFallback(bounds) {
+            if (fetching) return;
+            setBusy(true, 'Търся зарядни…');
+            const runId = ++inflightId;
 
-            const center=bounds.getCenter(), radius=viewportRadius(bounds);
-            const strict = await nearby({location:center, radius, type:EV_TYPE});
-            let list = strict.results.filter(p=>p?.geometry?.location && inBounds(bounds,p.geometry.location) && isStrictEV(p));
+            const center = bounds.getCenter(), radius = viewportRadius(bounds);
+            const strict = await nearby({ location: center, radius, type: EV_TYPE });
+            let list = strict.results.filter(p => p?.geometry?.location && inBounds(bounds, p.geometry.location) && isStrictEV(p));
 
-            if (runId===inflightId && list.length===0){
-                setBusy(true,'Търся зарядни… (разширено)');
-                const kw = await nearby({location:center, radius, keyword:'EV charging зарядна заряд електромобил'});
-                list = kw.results.filter(p=>p?.geometry?.location && inBounds(bounds,p.geometry.location) && looksLikeEV(p));
-                if (list.length===0){
-                    const ts = await textSearch({location:center, radius, query:'EV charging station'});
-                    list = ts.results.filter(p=>p?.geometry?.location && inBounds(bounds,p.geometry.location) && looksLikeEV(p));
-                    if (list.length===0){
+            if (runId === inflightId && list.length === 0) {
+                setBusy(true, 'Търся зарядни… (разширено)');
+                const kw = await nearby({ location: center, radius, keyword: 'EV charging зарядна заряд електромобил' });
+                list = kw.results.filter(p => p?.geometry?.location && inBounds(bounds, p.geometry.location) && looksLikeEV(p));
+                if (list.length === 0) {
+                    const ts = await textSearch({ location: center, radius, query: 'EV charging station' });
+                    list = ts.results.filter(p => p?.geometry?.location && inBounds(bounds, p.geometry.location) && looksLikeEV(p));
+                    if (list.length === 0) {
                         setBusy(false, 'Няма зарядни в този изглед.');
                         rememberViewport();
                         applyVisibilityByFilter();
@@ -457,22 +464,22 @@
                 }
             }
 
-            if (runId!==inflightId){
+            if (runId !== inflightId) {
                 setBusy(false);
                 return;
             }
 
-            for(const p of list){
-                const m=getOrCreateMarker(p);
+            for (const p of list) {
+                const m = getOrCreateMarker(p);
                 m.setMap(map);
             }
 
-            setBusy(false, list.length?`Намерени (Google): ${list.length}`:'Няма Google станции в този изглед.');
+            setBusy(false, list.length ? `Намерени (Google): ${list.length}` : 'Няма Google станции в този изглед.');
             rememberViewport();
             applyVisibilityByFilter();
         }
 
-        function rememberGoodFix(pos){
+        function rememberGoodFix(pos) {
             lastGoodFix = {
                 lat: pos.coords.latitude,
                 lng: pos.coords.longitude,
@@ -484,10 +491,10 @@
             } catch {}
         }
 
-        function getUserPositionPrecise({overallBudgetMs=15000, bestWantedAcc=120} = {}) {
+        function getUserPositionPrecise({ overallBudgetMs = 15000, bestWantedAcc = 120 } = {}) {
             return new Promise(resolve => {
                 if (!navigator.geolocation) return resolve(null);
-                let best = null, watchId = null, finished=false;
+                let best = null, watchId = null, finished = false;
                 const finish = () => {
                     if (finished) return;
                     finished = true;
@@ -506,24 +513,24 @@
                     }
                 };
                 navigator.geolocation.getCurrentPosition(
-                    (pos)=>{
+                    (pos) => {
                         consider(pos);
                         watchId = navigator.geolocation.watchPosition(
-                            (p)=>consider(p),
-                            ()=>{},
-                            { enableHighAccuracy:true, maximumAge:0, timeout: overallBudgetMs }
+                            (p) => consider(p),
+                            () => {},
+                            { enableHighAccuracy: true, maximumAge: 0, timeout: overallBudgetMs }
                         );
                     },
-                    ()=>{},
-                    { enableHighAccuracy:true, maximumAge:0, timeout: overallBudgetMs }
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 0, timeout: overallBudgetMs }
                 );
             });
         }
 
-        function reverseGeocode(lat, lng){
-            return new Promise(resolve=>{
+        function reverseGeocode(lat, lng) {
+            return new Promise(resolve => {
                 if (!geocoder) geocoder = new google.maps.Geocoder();
-                geocoder.geocode({ location: {lat, lng} }, (results, status) => {
+                geocoder.geocode({ location: { lat, lng } }, (results, status) => {
                     if (status !== 'OK' || !results?.length) return resolve(null);
                     const r = results.find(x => x.types?.includes('locality')) || results[0];
                     resolve(r.formatted_address || r.address_components?.[0]?.long_name || null);
@@ -545,12 +552,12 @@
                     map,
                     title: "Ти си тук",
                     icon: {
-                        url: "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(iconSvg),
-                        scaledSize: new google.maps.Size(38,38),
-                        anchor: new google.maps.Point(19,38)
+                        url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(iconSvg),
+                        scaledSize: new google.maps.Size(38, 38),
+                        anchor: new google.maps.Point(19, 38)
                     },
                     zIndex: 9999,
-                    optimized:false
+                    optimized: false
                 });
             } else {
                 animateMarkerTo(userMarker, myPos, 800);
@@ -559,11 +566,11 @@
             if (userAccCircle) userAccCircle.setMap(null);
             if (typeof accMeters === 'number' && isFinite(accMeters) && accMeters > 0) {
                 userAccCircle = new google.maps.Circle({
-                    strokeColor:"#1f8ed4",
-                    strokeOpacity:0.25,
-                    strokeWeight:1,
-                    fillColor:"#1f8ed4",
-                    fillOpacity:0.10,
+                    strokeColor: "#1f8ed4",
+                    strokeOpacity: 0.25,
+                    strokeWeight: 1,
+                    fillColor: "#1f8ed4",
+                    fillOpacity: 0.10,
                     map,
                     center: myPos,
                     radius: Math.min(accMeters, 3000)
@@ -572,30 +579,30 @@
 
             if (userPulseCircle) userPulseCircle.setMap(null);
             userPulseCircle = new google.maps.Circle({
-                strokeColor:"#1f8ed4",
-                strokeOpacity:0.35,
-                strokeWeight:1,
-                fillColor:"#1f8ed4",
-                fillOpacity:0.15,
+                strokeColor: "#1f8ed4",
+                strokeOpacity: 0.35,
+                strokeWeight: 1,
+                fillColor: "#1f8ed4",
+                fillOpacity: 0.15,
                 map,
                 center: myPos,
-                radius:80
+                radius: 80
             });
 
-            let growDir=1, rNow=80;
+            let growDir = 1, rNow = 80;
             if (window.__pulseTimer) clearInterval(window.__pulseTimer);
-            window.__pulseTimer = setInterval(()=>{
+            window.__pulseTimer = setInterval(() => {
                 if (!userPulseCircle) return;
-                rNow += growDir*15;
-                if (rNow>220) growDir=-1;
-                if (rNow<80) growDir=1;
+                rNow += growDir * 15;
+                if (rNow > 220) growDir = -1;
+                if (rNow < 80) growDir = 1;
                 userPulseCircle.setRadius(rNow);
             }, 120);
 
             const addr = await reverseGeocode(lat, lng);
             const accTxt = accMeters ? ` • ±${Math.round(accMeters)} m` : '';
             const srcTxt = sourceLabel ? ` • ${sourceLabel}` : '';
-            document.getElementById('statusText').textContent = `Твоето място: ${addr || (lat.toFixed(5)+', '+lng.toFixed(5))}${accTxt}${srcTxt}`;
+            document.getElementById('statusText').textContent = `Твоето място: ${addr || (lat.toFixed(5) + ', ' + lng.toFixed(5))}${accTxt}${srcTxt}`;
         }
 
         function animateMarkerTo(marker, newPosition, duration = 800) {
@@ -617,7 +624,7 @@
             }
 
             setBusy(true, 'Откривам твоето местоположение…');
-            getUserPositionPrecise().then(async pos=>{
+            getUserPositionPrecise().then(async pos => {
                 if (!pos || !pos.coords) {
                     setBusy(false, 'Няма достъп до точно местоположение.');
                     return;
@@ -638,13 +645,13 @@
                 rememberGoodFix(pos);
                 userOriginSource = 'gps';
                 await showUserOnMap(pos.coords.latitude, pos.coords.longitude, acc, '(GPS)');
-                map.panTo({lat: pos.coords.latitude, lng: pos.coords.longitude});
+                map.panTo({ lat: pos.coords.latitude, lng: pos.coords.longitude });
                 map.setZoom(acc <= 150 ? 16 : 14);
                 setBusy(false, "Твоето местоположение е намерено.");
             });
         }
 
-        function findNearestStation(){
+        function findNearestStation() {
             setBusy(true, 'Търся най-близката станция…');
             (async () => {
                 let origin = null;
@@ -696,25 +703,25 @@
                     return;
                 }
 
-                if (sources[sourceIndex]==='App'){
+                if (sources[sourceIndex] === 'App') {
                     setBusy(false, 'Няма App станции наблизо.');
                     return;
                 }
 
                 const searchRadius = Math.max(5000, viewportRadius(map.getBounds()));
-                const strict = await new Promise(resolve=>{
+                const strict = await new Promise(resolve => {
                     places.nearbySearch(
                         { location: originLL, radius: searchRadius, type: EV_TYPE },
-                        (res, status)=> resolve(status===google.maps.places.PlacesServiceStatus.OK ? res : [])
+                        (res, status) => resolve(status === google.maps.places.PlacesServiceStatus.OK ? res : [])
                     );
                 });
 
                 let candidates = strict;
                 if (!candidates.length) {
-                    const byKw = await new Promise(resolve=>{
+                    const byKw = await new Promise(resolve => {
                         places.nearbySearch(
                             { location: originLL, radius: searchRadius, keyword: 'EV charging зарядна заряд електромобил' },
-                            (res, status)=> resolve(status===google.maps.places.PlacesServiceStatus.OK ? res.filter(looksLikeEV) : [])
+                            (res, status) => resolve(status === google.maps.places.PlacesServiceStatus.OK ? res.filter(looksLikeEV) : [])
                         );
                     });
                     candidates = byKw;
@@ -725,7 +732,7 @@
                     return;
                 }
 
-                candidates.sort((a,b)=> dist(originLL, a.geometry.location) - dist(originLL, b.geometry.location));
+                candidates.sort((a, b) => dist(originLL, a.geometry.location) - dist(originLL, b.geometry.location));
                 const nearest = candidates[0];
 
                 const m = getOrCreateMarker(nearest);
@@ -739,7 +746,7 @@
             })();
         }
 
-        function toggleManualMode(){
+        function toggleManualMode() {
             manualMode = !manualMode;
             document.getElementById('btn-manual').classList.toggle('active', manualMode);
             document.getElementById('map').classList.toggle('crosshair', manualMode);
@@ -748,24 +755,24 @@
                 : 'Режимът за ръчно задаване е изключен.';
         }
 
-        function updateSourceLabel(){
+        function updateSourceLabel() {
             document.getElementById('sourceLabel').textContent = sources[sourceIndex];
         }
 
-        function switchPrev(){
+        function switchPrev() {
             sourceIndex = (sourceIndex + sources.length - 1) % sources.length;
             updateSourceLabel();
             applyVisibilityByFilter();
         }
 
-        function switchNext(){
+        function switchNext() {
             sourceIndex = (sourceIndex + 1) % sources.length;
             updateSourceLabel();
             applyVisibilityByFilter();
         }
 
         function initMap() {
-            try { document.body.classList.add('pg-surface'); } catch(e){}
+            try { document.body.classList.add('pg-surface'); } catch (e) {}
 
             if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
                 var hint = document.getElementById('httpsHint');
@@ -792,7 +799,7 @@
                 gestureHandling: 'cooperative'
             });
 
-            places  = new google.maps.places.PlacesService(map);
+            places = new google.maps.places.PlacesService(map);
             geocoder = new google.maps.Geocoder();
 
             var searchEl = document.getElementById('search-input');

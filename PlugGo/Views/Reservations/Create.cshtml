@@ -1,52 +1,358 @@
-﻿@model PlugGo.Models.Reservation
+﻿@model PlugGo.ViewModels.ReservationCreateViewModel
+@using System.Text.Json
 
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = Model.IsEditMode ? "Редакция на резервация" : "Резервирай станция";
+
+    var connectors = (Model.ConnectorTypesCsv ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    var dayLabels = new Dictionary<string, string>
+    {
+        ["mon"] = "Понеделник",
+        ["tue"] = "Вторник",
+        ["wed"] = "Сряда",
+        ["thu"] = "Четвъртък",
+        ["fri"] = "Петък",
+        ["sat"] = "Събота",
+        ["sun"] = "Неделя"
+    };
+
+    var orderedDays = new[] { "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
+
+    var weeklyHours = new Dictionary<string, string>();
+    var rawOpeningText = string.Empty;
+
+    if (!string.IsNullOrWhiteSpace(Model.OpeningHours))
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(Model.OpeningHours);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("is247", out var is247Prop) && is247Prop.ValueKind == JsonValueKind.True)
+            {
+                foreach (var day in orderedDays)
+                {
+                    weeklyHours[day] = "00:00 - 23:59";
+                }
+            }
+            else if (root.TryGetProperty("days", out var daysProp) && daysProp.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var day in orderedDays)
+                {
+                    if (daysProp.TryGetProperty(day, out var dayNode) && dayNode.ValueKind == JsonValueKind.Object)
+                    {
+                        var isOpen = dayNode.TryGetProperty("open", out var openProp) &&
+                                     openProp.ValueKind == JsonValueKind.True;
+
+                        if (isOpen)
+                        {
+                            var from = dayNode.TryGetProperty("from", out var fromProp) && fromProp.ValueKind == JsonValueKind.String
+                                ? fromProp.GetString()
+                                : null;
+
+                            var to = dayNode.TryGetProperty("to", out var toProp) && toProp.ValueKind == JsonValueKind.String
+                                ? toProp.GetString()
+                                : null;
+
+                            if (!string.IsNullOrWhiteSpace(from) && !string.IsNullOrWhiteSpace(to))
+                            {
+                                weeklyHours[day] = $"{from} - {to}";
+                            }
+                            else
+                            {
+                                weeklyHours[day] = "Отворено";
+                            }
+                        }
+                        else
+                        {
+                            weeklyHours[day] = "Почивен ден";
+                        }
+                    }
+                    else
+                    {
+                        weeklyHours[day] = "Почивен ден";
+                    }
+                }
+            }
+            else
+            {
+                rawOpeningText = Model.OpeningHours;
+            }
+        }
+        catch
+        {
+            rawOpeningText = Model.OpeningHours;
+        }
+    }
 }
 
-<h1>Create</h1>
+<div class="container py-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">@ViewData["Title"]</h1>
+            <div class="text-secondary">Избери свободен ден и часови интервал.</div>
+        </div>
 
-<h4>Reservation</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Create">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="form-group">
-                <label asp-for="UserId" class="control-label"></label>
-                <input asp-for="UserId" class="form-control" />
-                <span asp-validation-for="UserId" class="text-danger"></span>
+        <div class="d-flex gap-2">
+            <a asp-controller="Map" asp-action="Index" class="btn btn-outline-light">Назад към картата</a>
+            <a asp-controller="Reservations" asp-action="Index" class="btn btn-outline-info">Моите резервации</a>
+        </div>
+    </div>
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h3 class="mb-3">@Model.StationName</h3>
+
+                    <div class="mb-2">
+                        <strong>Адрес:</strong>
+                        <div>@(string.IsNullOrWhiteSpace(Model.StationAddress) ? "—" : Model.StationAddress)</div>
+                    </div>
+
+                    <div class="mb-2">
+                        <strong>Описание:</strong>
+                        <div>@(string.IsNullOrWhiteSpace(Model.StationDescription) ? "—" : Model.StationDescription)</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Работно време:</strong>
+
+                        @if (weeklyHours.Any())
+                        {
+                            <div class="mt-2">
+                                @foreach (var day in orderedDays)
+                                {
+                                    <div class="d-flex justify-content-between border-bottom py-2">
+                                        <span>@dayLabels[day]</span>
+                                        <span>@weeklyHours[day]</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(rawOpeningText))
+                        {
+                            <div class="mt-2">@rawOpeningText</div>
+                        }
+                        else
+                        {
+                            <div class="mt-2">Няма данни</div>
+                        }
+                    </div>
+
+                    <div class="mb-2">
+                        <strong>Работно време за избраната дата:</strong>
+                        <div>
+                            @if (Model.IsOpenOnSelectedDate)
+                            {
+                                <span>@(Model.WorkingStart ?? "--:--") - @(Model.WorkingEnd ?? "--:--")</span>
+                            }
+                            else
+                            {
+                                <span>Станцията не работи на избраната дата</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <strong>Цена:</strong>
+                        <div>
+                            @if (Model.PriceEurPerKwh.HasValue)
+                            {
+                                @($"{Model.PriceEurPerKwh.Value:0.####} €/kWh")
+                            }
+                            else
+                            {
+                                <span>Няма данни</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <strong>Конектори:</strong>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            @if (connectors.Any())
+                            {
+                                @foreach (var connector in connectors)
+                                {
+                                    <span class="badge bg-info text-dark">@connector</span>
+                                }
+                            }
+                            else
+                            {
+                                <span>Няма данни</span>
+                            }
+                        </div>
+                    </div>
+
+                    <hr />
+
+                    <div>
+                        <strong>Статус за деня:</strong>
+                        <div class="mt-2 text-secondary">@Model.AvailabilityMessage</div>
+                    </div>
+                </div>
             </div>
-            <div class="form-group">
-                <label asp-for="StationId" class="control-label"></label>
-                <select asp-for="StationId" class ="form-control" asp-items="ViewBag.StationId"></select>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body">
+                    <form method="get" asp-action="Create" class="row g-3 align-items-end">
+                        <input type="hidden" name="stationId" value="@Model.StationId" />
+
+                        <div class="col-md-6">
+                            <label asp-for="SelectedDate" class="form-label">Дата</label>
+                            <input asp-for="SelectedDate" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <button type="submit" class="btn btn-primary w-100">Покажи свободните часове</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <div class="form-group">
-                <label asp-for="StartTime" class="control-label"></label>
-                <input asp-for="StartTime" class="form-control" />
-                <span asp-validation-for="StartTime" class="text-danger"></span>
+
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body">
+                    <h4 class="mb-3">Свободни слотове</h4>
+
+                    @if (Model.IsOpenOnSelectedDate && Model.AvailableSlots.Any())
+                    {
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var slot in Model.AvailableSlots)
+                            {
+                                <button type="button" class="btn btn-outline-success slot-btn" data-slot="@slot">
+                                    @slot
+                                </button>
+                            }
+                        </div>
+                    }
+                    else if (Model.IsOpenOnSelectedDate)
+                    {
+                        <div class="text-secondary">Няма свободни едночасови слотове за тази дата.</div>
+                    }
+                    else
+                    {
+                        <div class="text-secondary">Станцията не работи на тази дата.</div>
+                    }
+                </div>
             </div>
-            <div class="form-group">
-                <label asp-for="EndTime" class="control-label"></label>
-                <input asp-for="EndTime" class="form-control" />
-                <span asp-validation-for="EndTime" class="text-danger"></span>
+
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body">
+                    <h4 class="mb-3">Заети интервали</h4>
+
+                    @if (Model.OccupiedSlots.Any())
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var slot in Model.OccupiedSlots)
+                            {
+                                <div class="badge bg-danger-subtle text-danger-emphasis text-start p-2 fs-6">@slot</div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-secondary">Няма заети интервали за тази дата.</div>
+                    }
+                </div>
             </div>
-            <div class="form-group">
-                <label asp-for="Status" class="control-label"></label>
-                <select asp-for="Status" class="form-control"></select>
-                <span asp-validation-for="Status" class="text-danger"></span>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h4 class="mb-3">@(Model.IsEditMode ? "Редактирай резервация" : "Направи резервация")</h4>
+
+                    <form asp-action="@(Model.IsEditMode ? "Edit" : "Create")" asp-route-id="@Model.ReservationId" method="post">
+                        @Html.AntiForgeryToken()
+
+                        <input asp-for="ReservationId" type="hidden" />
+                        <input asp-for="StationId" type="hidden" />
+                        <input asp-for="StationName" type="hidden" />
+                        <input asp-for="StationAddress" type="hidden" />
+                        <input asp-for="StationDescription" type="hidden" />
+                        <input asp-for="OpeningHours" type="hidden" />
+                        <input asp-for="ConnectorTypesCsv" type="hidden" />
+                        <input asp-for="PriceEurPerKwh" type="hidden" />
+                        <input asp-for="IsEditMode" type="hidden" />
+                        <input asp-for="IsOpenOnSelectedDate" type="hidden" />
+                        <input asp-for="WorkingStart" type="hidden" />
+                        <input asp-for="WorkingEnd" type="hidden" />
+                        <input asp-for="AvailabilityMessage" type="hidden" />
+                        <input asp-for="SelectedDate" type="hidden" />
+
+                        @for (int i = 0; i < Model.OccupiedSlots.Count; i++)
+                        {
+                            <input type="hidden" name="OccupiedSlots[@i]" value="@Model.OccupiedSlots[i]" />
+                        }
+
+                        @for (int i = 0; i < Model.AvailableSlots.Count; i++)
+                        {
+                            <input type="hidden" name="AvailableSlots[@i]" value="@Model.AvailableSlots[i]" />
+                        }
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="StartHour" class="form-label">Начален час</label>
+                                <input asp-for="StartHour" class="form-control" placeholder="Пример: 09:00" />
+                                <span asp-validation-for="StartHour" class="text-danger"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="EndHour" class="form-label">Краен час</label>
+                                <input asp-for="EndHour" class="form-control" placeholder="Пример: 10:00" />
+                                <span asp-validation-for="EndHour" class="text-danger"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="form-text">
+                                    Избирай часове във формат HH:mm. Може да натиснеш върху свободен слот, за да се попълнят автоматично.
+                                </div>
+                            </div>
+
+                            <div class="col-12 d-flex gap-2 flex-wrap">
+                                <button type="submit" class="btn btn-success">
+                                    @(Model.IsEditMode ? "Запази промените" : "Потвърди резервацията")
+                                </button>
+
+                                <a asp-action="Index" class="btn btn-outline-secondary">Към моите резервации</a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <div class="form-group">
-                <input type="submit" value="Create" class="btn btn-primary" />
-            </div>
-        </form>
+        </div>
     </div>
 </div>
 
-<div>
-    <a asp-action="Index">Back to List</a>
-</div>
-
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        (function () {
+            const startInput = document.getElementById('StartHour');
+            const endInput = document.getElementById('EndHour');
+            const slotButtons = document.querySelectorAll('.slot-btn');
+
+            slotButtons.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const slot = this.getAttribute('data-slot');
+                    if (!slot) return;
+
+                    const parts = slot.split('-');
+                    if (parts.length !== 2) return;
+
+                    const start = parts[0].trim();
+                    const end = parts[1].trim();
+
+                    if (startInput) startInput.value = start;
+                    if (endInput) endInput.value = end;
+                });
+            });
+        })();
+    </script>
 }

@@ -1,59 +1,237 @@
 ﻿@model IEnumerable<PlugGo.Models.Reservation>
 
 @{
-    ViewData["Title"] = "Index";
+    ViewData["Title"] = "Моите резервации";
+    var now = DateTime.Now;
 }
 
-<h1>Index</h1>
-
-<p>
-    <a asp-action="Create">Create New</a>
-</p>
-<table class="table">
-    <thead>
-        <tr>
-            <th>
-                @Html.DisplayNameFor(model => model.UserId)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Station)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.StartTime)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.EndTime)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Status)
-            </th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-@foreach (var item in Model) {
-        <tr>
-            <td>
-                @Html.DisplayFor(modelItem => item.UserId)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Station.Name)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.StartTime)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.EndTime)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Status)
-            </td>
-            <td>
-                <a asp-action="Edit" asp-route-id="@item.Id">Edit</a> |
-                <a asp-action="Details" asp-route-id="@item.Id">Details</a> |
-                <a asp-action="Delete" asp-route-id="@item.Id">Delete</a>
-            </td>
-        </tr>
+@section Styles {
+    <link rel="stylesheet" href="~/css/reservations-index.css" asp-append-version="true" />
 }
-    </tbody>
-</table>
+
+<div class="reservations-page">
+    <div class="reservations-hero compact">
+        <div class="reservations-hero__content">
+            <h1 class="reservations-hero__title">
+                <i class="bi bi-calendar2-check"></i>
+                <span>Моите резервации</span>
+            </h1>
+        </div>
+
+        <div class="reservations-hero__actions">
+            <a asp-controller="Map" asp-action="Index" class="pg-btn pg-btn--primary">
+                <i class="bi bi-geo-alt"></i>
+                <span>Към картата</span>
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="pg-alert pg-alert--success">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>@TempData["Success"]</span>
+        </div>
+    }
+
+    @if (TempData["Info"] != null)
+    {
+        <div class="pg-alert pg-alert--info">
+            <i class="bi bi-info-circle-fill"></i>
+            <span>@TempData["Info"]</span>
+        </div>
+    }
+
+    <div class="reservations-filters">
+        <button type="button" class="filter-btn active" data-filter="all">Всички</button>
+        <button type="button" class="filter-btn" data-filter="upcoming">Предстоящи</button>
+        <button type="button" class="filter-btn" data-filter="active">Активни</button>
+        <button type="button" class="filter-btn" data-filter="past">Приключили</button>
+        <button type="button" class="filter-btn" data-filter="cancelled">Отказани</button>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="reservations-empty">
+            <div class="reservations-empty__icon">
+                <i class="bi bi-battery-charging"></i>
+            </div>
+            <h2>Все още нямаш резервации</h2>
+            <p>Избери станция от картата и си направи първата резервация.</p>
+            <a asp-controller="Map" asp-action="Index" class="pg-btn pg-btn--primary">
+                <i class="bi bi-lightning-charge-fill"></i>
+                <span>Резервирай станция</span>
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="reservations-grid" id="reservationsGrid">
+            @foreach (var item in Model)
+            {
+                var isCancelled = item.Status == PlugGo.Models.ReservationStatus.Cancelled;
+                var isPast = !isCancelled && item.EndTime <= now;
+                var isActive = !isCancelled && item.StartTime <= now && item.EndTime > now;
+                var isUpcoming = !isCancelled && item.StartTime > now;
+
+                var phaseClass = isCancelled ? "cancelled" : isActive ? "live" : isUpcoming ? "upcoming" : "past";
+                var phaseText = isCancelled ? "Отказана" : isActive ? "Активна" : isUpcoming ? "Предстояща" : "Приключила";
+
+                var statusText = item.Status switch
+                {
+                    PlugGo.Models.ReservationStatus.Confirmed => "Потвърдена",
+                    PlugGo.Models.ReservationStatus.Pending => "Чакаща",
+                    PlugGo.Models.ReservationStatus.Cancelled => "Отказана",
+                    PlugGo.Models.ReservationStatus.Completed => "Приключена",
+                    _ => "Неизвестно"
+                };
+
+                var statusClass = item.Status switch
+                {
+                    PlugGo.Models.ReservationStatus.Confirmed => "confirmed",
+                    PlugGo.Models.ReservationStatus.Pending => "pending",
+                    PlugGo.Models.ReservationStatus.Cancelled => "cancelled",
+                    PlugGo.Models.ReservationStatus.Completed => "completed",
+                    _ => "default"
+                };
+
+                var canCancel = item.Status != PlugGo.Models.ReservationStatus.Cancelled
+                && item.StartTime > now
+                && now <= item.StartTime.AddHours(-2);
+
+                var duration = item.EndTime - item.StartTime;
+                var durationText = duration.TotalHours >= 1
+                ? $"{(int)duration.TotalHours} ч. {duration.Minutes} мин."
+                : $"{duration.Minutes} мин.";
+
+                <article class="reservation-card"
+                         data-status="@item.Status"
+                         data-phase="@phaseClass">
+                    <div class="reservation-card__glow"></div>
+
+                    <div class="reservation-card__top">
+                        <div>
+                            <div class="reservation-card__eyebrow">Зарядна станция</div>
+                            <h2 class="reservation-card__title">@(item.Station?.Name ?? "Станция")</h2>
+                            <div class="reservation-card__address">
+                                <i class="bi bi-geo-alt-fill"></i>
+                                <span>@(string.IsNullOrWhiteSpace(item.Station?.Address) ? "Няма адрес" : item.Station!.Address)</span>
+                            </div>
+                        </div>
+
+                        <div class="reservation-card__badges">
+                            <span class="badge-phase badge-phase--@phaseClass">@phaseText</span>
+                            <span class="badge-status badge-status--@statusClass">@statusText</span>
+                        </div>
+                    </div>
+
+                    <div class="reservation-card__body">
+                        <div class="reservation-stat">
+                            <div class="reservation-stat__icon">
+                                <i class="bi bi-calendar-event"></i>
+                            </div>
+                            <div class="reservation-stat__content">
+                                <span class="reservation-stat__label">Дата</span>
+                                <span class="reservation-stat__value">@item.StartTime.ToString("dd.MM.yyyy")</span>
+                            </div>
+                        </div>
+
+                        <div class="reservation-stat">
+                            <div class="reservation-stat__icon">
+                                <i class="bi bi-clock-history"></i>
+                            </div>
+                            <div class="reservation-stat__content">
+                                <span class="reservation-stat__label">Начало</span>
+                                <span class="reservation-stat__value">@item.StartTime.ToString("HH:mm")</span>
+                            </div>
+                        </div>
+
+                        <div class="reservation-stat">
+                            <div class="reservation-stat__icon">
+                                <i class="bi bi-clock"></i>
+                            </div>
+                            <div class="reservation-stat__content">
+                                <span class="reservation-stat__label">Край</span>
+                                <span class="reservation-stat__value">@item.EndTime.ToString("HH:mm")</span>
+                            </div>
+                        </div>
+
+                        <div class="reservation-stat">
+                            <div class="reservation-stat__icon">
+                                <i class="bi bi-hourglass-split"></i>
+                            </div>
+                            <div class="reservation-stat__content">
+                                <span class="reservation-stat__label">Продължителност</span>
+                                <span class="reservation-stat__value">@durationText</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="reservation-card__footer">
+                        <div class="reservation-card__actions">
+                            @if (canCancel)
+                            {
+                                <form asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline w-100">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit"
+                                            class="pg-btn pg-btn--danger w-100"
+                                            onclick="return confirm('Сигурен ли си, че искаш да отмениш тази резервация?');">
+                                        <i class="bi bi-x-circle"></i>
+                                        <span>Отмени</span>
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="reservation-card__locked">
+                                    <i class="bi bi-lock-fill"></i>
+                                    <span>Отмяна е възможна най-късно до 2 часа преди началото.</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const buttons = document.querySelectorAll('.filter-btn');
+            const cards = document.querySelectorAll('.reservation-card');
+
+            function applyFilter(filter) {
+                cards.forEach(card => {
+                    const phase = card.dataset.phase;
+                    const status = card.dataset.status;
+
+                    let show = false;
+
+                    if (filter === 'all') {
+                        show = true;
+                    } else if (filter === 'upcoming') {
+                        show = phase === 'upcoming';
+                    } else if (filter === 'active') {
+                        show = phase === 'live';
+                    } else if (filter === 'past') {
+                        show = phase === 'past';
+                    } else if (filter === 'cancelled') {
+                        show = status === 'Cancelled';
+                    }
+
+                    card.style.display = show ? '' : 'none';
+                });
+            }
+
+            buttons.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    buttons.forEach(x => x.classList.remove('active'));
+                    this.classList.add('active');
+                    applyFilter(this.dataset.filter);
+                });
+            });
+        })();
+    </script>
+}
