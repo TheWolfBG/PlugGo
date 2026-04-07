@@ -32,6 +32,25 @@ namespace PlugGo.Controllers
         public async Task<IActionResult> Index()
         {
             var userId = _userManager.GetUserId(User);
+            var now = DateTime.Now;
+
+            var reservationsToComplete = await _context.Reservations
+                .Where(r =>
+                    r.UserId == userId &&
+                    r.Status != ReservationStatus.Cancelled &&
+                    r.Status != ReservationStatus.Completed &&
+                    r.EndTime <= now)
+                .ToListAsync();
+
+            if (reservationsToComplete.Any())
+            {
+                foreach (var reservation in reservationsToComplete)
+                {
+                    reservation.Status = ReservationStatus.Completed;
+                }
+
+                await _context.SaveChangesAsync();
+            }
 
             var reservations = await _context.Reservations
                 .AsNoTracking()

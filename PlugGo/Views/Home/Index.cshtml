@@ -220,11 +220,28 @@
     <section class="section" aria-labelledby="statsTitle">
         <div class="kicker">Статистика</div>
         <h2 id="statsTitle" class="h2">PlugGo накратко</h2>
+        @model PlugGo.Models.HomeStatsViewModel
+
         <div class="stats">
-            <div class="stat"><div class="num" data-count="1240">0</div><div class="lbl">Станции в мрежата</div></div>
-            <div class="stat"><div class="num" data-count="5400">0</div><div class="lbl">Успешни резервации</div></div>
-            <div class="stat"><div class="num" data-count="98">0</div><div class="lbl">Града в покритие</div></div>
-            <div class="stat"><div class="num" data-count="4.9">0</div><div class="lbl">Оценка от потребители</div></div>
+            <div class="stat">
+                <div class="num" data-count="@Model.StationsCreated">0</div>
+                <div class="lbl">Създадени станции (PlugGo)</div>
+            </div>
+
+            <div class="stat">
+                <div class="num" data-count="@Model.SuccessfulReservations">0</div>
+                <div class="lbl">Успешни резервации</div>
+            </div>
+
+            <div class="stat">
+                <div class="num" data-count="@Model.RegisteredUsers">0</div>
+                <div class="lbl">Регистрирани потребители</div>
+            </div>
+
+            <div class="stat">
+                <div class="num" data-count="@Model.ForumTopics">0</div>
+                <div class="lbl">Форум теми</div>
+            </div>
         </div>
     </section>
 </main>

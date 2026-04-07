@@ -95,9 +95,12 @@
                     _ => "default"
                 };
 
-                var canCancel = item.Status != PlugGo.Models.ReservationStatus.Cancelled
-                && item.StartTime > now
+                var canCancel = !isCancelled
+                && !isPast
+                && now < item.StartTime
                 && now <= item.StartTime.AddHours(-2);
+
+                var showCancelInfo = !isCancelled && !isPast;
 
                 var duration = item.EndTime - item.StartTime;
                 var durationText = duration.TotalHours >= 1
@@ -121,7 +124,6 @@
 
                         <div class="reservation-card__badges">
                             <span class="badge-phase badge-phase--@phaseClass">@phaseText</span>
-                            <span class="badge-status badge-status--@statusClass">@statusText</span>
                         </div>
                     </div>
 
@@ -181,7 +183,7 @@
                                     </button>
                                 </form>
                             }
-                            else
+                            else if (showCancelInfo)
                             {
                                 <div class="reservation-card__locked">
                                     <i class="bi bi-lock-fill"></i>
