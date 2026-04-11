@@ -31,7 +31,7 @@
     margin-bottom: 16px;
 }
 
-/* ✅ НОВО: подредба ред 1 (title + actions) */
+/*  НОВО: подредба ред 1 (title + actions) */
 .forum-head-row {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -144,7 +144,7 @@
     white-space: nowrap;
 }
 
-/* ✅ НОВ: Ghost/premium бутон (за Моите теми) */
+/*  НОВ: Ghost/premium бутон (за Моите теми) */
 .pg-btn--ghost {
     background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
     color: var(--text);

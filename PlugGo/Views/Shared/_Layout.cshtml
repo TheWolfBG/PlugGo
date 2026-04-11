@@ -23,7 +23,7 @@
     // ЛОГО от базата с fallback
     string logoUrl = Url.Action("Logo", "Assets") ?? Url.Content("~/images/pluggo-logo.png");
 
-    // ✅ НОВО: Взимаме профилната информация за navbar (FullName + дали има снимка)
+    //  НОВО: Взимаме профилната информация за navbar (FullName + дали има снимка)
     string? navUserId = null;
     string navDisplayText = isAuth ? (User?.Identity?.Name ?? "Профил") : "";
     bool navHasPhoto = false;

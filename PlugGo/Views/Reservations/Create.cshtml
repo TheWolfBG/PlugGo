@@ -88,145 +88,147 @@
     }
 }
 
-<div class="container py-4">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+<link rel="stylesheet" href="~/css/reservations-create.css" asp-append-version="true" />
+
+<div class="container py-4 res-page">
+    <div class="res-header">
         <div>
-            <h1 class="mb-1">@ViewData["Title"]</h1>
-            <div class="text-secondary">Избери свободен ден и часови интервал.</div>
+            <h1 class="res-title">@ViewData["Title"]</h1>
+            <p class="res-subtitle">Избери свободен ден и часови интервал.</p>
         </div>
 
-        <div class="d-flex gap-2">
-            <a asp-controller="Map" asp-action="Index" class="btn btn-outline-light">Назад към картата</a>
-            <a asp-controller="Reservations" asp-action="Index" class="btn btn-outline-info">Моите резервации</a>
+        <div class="res-actions">
+            <a asp-controller="Map" asp-action="Index" class="btn res-btn-outline-light">Назад към картата</a>
+            <a asp-controller="Reservations" asp-action="Index" class="btn res-btn-outline-info">Моите резервации</a>
         </div>
     </div>
 
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-4"></div>
 
-    <div class="row g-4">
-        <div class="col-lg-5">
-            <div class="card shadow-sm border-0 h-100">
+    <div class="reservation-layout">
+        <aside class="reservation-sidebar">
+            <div class="res-card station-summary-card">
                 <div class="card-body">
-                    <h3 class="mb-3">@Model.StationName</h3>
+                    <div class="station-name">@Model.StationName</div>
 
-                    <div class="mb-2">
-                        <strong>Адрес:</strong>
-                        <div>@(string.IsNullOrWhiteSpace(Model.StationAddress) ? "—" : Model.StationAddress)</div>
+                    <div class="res-info-block">
+                        <div class="res-label">Адрес</div>
+                        <div class="res-value">@(string.IsNullOrWhiteSpace(Model.StationAddress) ? "—" : Model.StationAddress)</div>
                     </div>
 
-                    <div class="mb-2">
-                        <strong>Описание:</strong>
-                        <div>@(string.IsNullOrWhiteSpace(Model.StationDescription) ? "—" : Model.StationDescription)</div>
+                    <div class="res-info-block">
+                        <div class="res-label">Описание</div>
+                        <div class="res-value">@(string.IsNullOrWhiteSpace(Model.StationDescription) ? "—" : Model.StationDescription)</div>
                     </div>
 
-                    <div class="mb-3">
-                        <strong>Работно време:</strong>
+                    <div class="res-info-block">
+                        <div class="res-label">Работно време</div>
 
                         @if (weeklyHours.Any())
                         {
-                            <div class="mt-2">
+                            <div class="res-hours-list">
                                 @foreach (var day in orderedDays)
                                 {
-                                    <div class="d-flex justify-content-between border-bottom py-2">
-                                        <span>@dayLabels[day]</span>
-                                        <span>@weeklyHours[day]</span>
+                                    <div class="res-hours-row">
+                                        <span class="res-hours-day">@dayLabels[day]</span>
+                                        <span class="res-hours-value">@weeklyHours[day]</span>
                                     </div>
                                 }
                             </div>
                         }
                         else if (!string.IsNullOrWhiteSpace(rawOpeningText))
                         {
-                            <div class="mt-2">@rawOpeningText</div>
+                            <div class="res-value mt-2">@rawOpeningText</div>
                         }
                         else
                         {
-                            <div class="mt-2">Няма данни</div>
+                            <div class="res-value mt-2">Няма данни</div>
                         }
                     </div>
 
-                    <div class="mb-2">
-                        <strong>Работно време за избраната дата:</strong>
-                        <div>
+                    <div class="res-info-block">
+                        <div class="res-label">Работно време за избраната дата</div>
+                        <div class="res-value">
                             @if (Model.IsOpenOnSelectedDate)
                             {
                                 <span>@(Model.WorkingStart ?? "--:--") - @(Model.WorkingEnd ?? "--:--")</span>
                             }
                             else
                             {
-                                <span>Станцията не работи на избраната дата</span>
+                                <span class="res-muted">Станцията не работи на избраната дата</span>
                             }
                         </div>
                     </div>
 
-                    <div class="mb-2">
-                        <strong>Цена:</strong>
-                        <div>
-                            @if (Model.PriceEurPerKwh.HasValue)
-                            {
-                                @($"{Model.PriceEurPerKwh.Value:0.####} €/kWh")
-                            }
-                            else
-                            {
-                                <span>Няма данни</span>
-                            }
-                        </div>
-                    </div>
-
-                    <div class="mb-2">
-                        <strong>Конектори:</strong>
-                        <div class="d-flex flex-wrap gap-2 mt-2">
-                            @if (connectors.Any())
-                            {
-                                @foreach (var connector in connectors)
+                    <div class="res-info-grid">
+                        <div class="res-info-block">
+                            <div class="res-label">Цена</div>
+                            <div class="res-value">
+                                @if (Model.PriceEurPerKwh.HasValue)
                                 {
-                                    <span class="badge bg-info text-dark">@connector</span>
+                                    @($"{Model.PriceEurPerKwh.Value:0.####} €/kWh")
                                 }
-                            }
-                            else
-                            {
-                                <span>Няма данни</span>
-                            }
+                                else
+                                {
+                                    <span>Няма данни</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="res-info-block">
+                            <div class="res-label">Конектори</div>
+                            <div class="res-chip-wrap">
+                                @if (connectors.Any())
+                                {
+                                    @foreach (var connector in connectors)
+                                    {
+                                        <span class="res-chip">@connector</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="res-muted">Няма данни</span>
+                                }
+                            </div>
                         </div>
                     </div>
 
-                    <hr />
-
-                    <div>
-                        <strong>Статус за деня:</strong>
-                        <div class="mt-2 text-secondary">@Model.AvailabilityMessage</div>
+                    <div class="res-status-box">
+                        <div class="res-label">Статус за деня</div>
+                        <div class="res-value mt-2">@Model.AvailabilityMessage</div>
                     </div>
                 </div>
             </div>
-        </div>
+        </aside>
 
-        <div class="col-lg-7">
-            <div class="card shadow-sm border-0 mb-4">
+        <section class="reservation-main">
+            <div class="res-card compact-card">
                 <div class="card-body">
-                    <form method="get" asp-action="Create" class="row g-3 align-items-end">
+                    <form method="get" asp-action="Create" class="date-form">
                         <input type="hidden" name="stationId" value="@Model.StationId" />
 
-                        <div class="col-md-6">
+                        <div class="date-form__field">
                             <label asp-for="SelectedDate" class="form-label">Дата</label>
                             <input asp-for="SelectedDate" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="date-form__actions">
                             <button type="submit" class="btn btn-primary w-100">Покажи свободните часове</button>
                         </div>
                     </form>
                 </div>
             </div>
 
-            <div class="card shadow-sm border-0 mb-4">
+            <div class="res-card compact-card">
                 <div class="card-body">
-                    <h4 class="mb-3">Свободни слотове</h4>
+                    <h4 class="res-section-title">Свободни слотове</h4>
 
                     @if (Model.IsOpenOnSelectedDate && Model.AvailableSlots.Any())
                     {
-                        <div class="d-flex flex-wrap gap-2">
+                        <div class="slot-grid">
                             @foreach (var slot in Model.AvailableSlots)
                             {
-                                <button type="button" class="btn btn-outline-success slot-btn" data-slot="@slot">
+                                <button type="button" class="slot-btn" data-slot="@slot">
                                     @slot
                                 </button>
                             }
@@ -234,38 +236,38 @@
                     }
                     else if (Model.IsOpenOnSelectedDate)
                     {
-                        <div class="text-secondary">Няма свободни едночасови слотове за тази дата.</div>
+                        <div class="res-empty-note">Няма свободни едночасови слотове за тази дата.</div>
                     }
                     else
                     {
-                        <div class="text-secondary">Станцията не работи на тази дата.</div>
+                        <div class="res-empty-note">Станцията не работи на тази дата.</div>
                     }
                 </div>
             </div>
 
-            <div class="card shadow-sm border-0 mb-4">
+            <div class="res-card compact-card">
                 <div class="card-body">
-                    <h4 class="mb-3">Заети интервали</h4>
+                    <h4 class="res-section-title">Заети интервали</h4>
 
                     @if (Model.OccupiedSlots.Any())
                     {
-                        <div class="d-flex flex-column gap-2">
+                        <div class="occupied-list">
                             @foreach (var slot in Model.OccupiedSlots)
                             {
-                                <div class="badge bg-danger-subtle text-danger-emphasis text-start p-2 fs-6">@slot</div>
+                                <div class="occupied-item">@slot</div>
                             }
                         </div>
                     }
                     else
                     {
-                        <div class="text-secondary">Няма заети интервали за тази дата.</div>
+                        <div class="res-empty-note">Няма заети интервали за тази дата.</div>
                     }
                 </div>
             </div>
 
-            <div class="card shadow-sm border-0">
+            <div class="res-card compact-card">
                 <div class="card-body">
-                    <h4 class="mb-3">@(Model.IsEditMode ? "Редактирай резервация" : "Направи резервация")</h4>
+                    <h4 class="res-section-title">@(Model.IsEditMode ? "Редактирай резервация" : "Резервация")</h4>
 
                     <form asp-action="@(Model.IsEditMode ? "Edit" : "Create")" asp-route-id="@Model.ReservationId" method="post">
                         @Html.AntiForgeryToken()
@@ -295,37 +297,35 @@
                             <input type="hidden" name="AvailableSlots[@i]" value="@Model.AvailableSlots[i]" />
                         }
 
-                        <div class="row g-3">
-                            <div class="col-md-6">
+                        <div class="reservation-form-grid">
+                            <div>
                                 <label asp-for="StartHour" class="form-label">Начален час</label>
                                 <input asp-for="StartHour" class="form-control" placeholder="Пример: 09:00" />
                                 <span asp-validation-for="StartHour" class="text-danger"></span>
                             </div>
 
-                            <div class="col-md-6">
+                            <div>
                                 <label asp-for="EndHour" class="form-label">Краен час</label>
                                 <input asp-for="EndHour" class="form-control" placeholder="Пример: 10:00" />
                                 <span asp-validation-for="EndHour" class="text-danger"></span>
                             </div>
+                        </div>
 
-                            <div class="col-12">
-                                <div class="form-text">
-                                    Избирай часове във формат HH:mm. Може да натиснеш върху свободен слот, за да се попълнят автоматично.
-                                </div>
-                            </div>
+                        <div class="form-text mt-3">
+                            Избирай часове във формат HH:mm. Може да натиснеш върху свободен слот, за да се попълнят автоматично.
+                        </div>
 
-                            <div class="col-12 d-flex gap-2 flex-wrap">
-                                <button type="submit" class="btn btn-success">
-                                    @(Model.IsEditMode ? "Запази промените" : "Потвърди резервацията")
-                                </button>
+                        <div class="reservation-form-actions">
+                            <button type="submit" class="btn btn-success">
+                                @(Model.IsEditMode ? "Запази промените" : "Потвърди резервацията")
+                            </button>
 
-                                <a asp-action="Index" class="btn btn-outline-secondary">Към моите резервации</a>
-                            </div>
+                            <a asp-action="Index" class="btn res-btn-secondary">Към моите резервации</a>
                         </div>
                     </form>
                 </div>
             </div>
-        </div>
+        </section>
     </div>
 </div>
 

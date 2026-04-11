@@ -137,7 +137,7 @@ namespace PlugGo.Controllers
             if (string.IsNullOrWhiteSpace(userId))
             {
                 if (User?.Identity?.IsAuthenticated != true)
-                    return NotFound(); // ✅ важно: да падне на onerror във фронта
+                    return NotFound(); //  важно: да падне на onerror във фронта
 
                 userId = User.GetUserId();
             }

@@ -53,7 +53,7 @@ namespace PlugGo
                     options.Lockout.MaxFailedAccessAttempts = 5;
                     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 })
-                .AddRoles<IdentityRole>() // ✅ ДОБАВЕНО - задължително за Roles
+                .AddRoles<IdentityRole>() //  ДОБАВЕНО - задължително за Roles
                 .AddEntityFrameworkStores<ApplicationDbContext>();
 
             // Cookie настройки (Login/AccessDenied/Logout)
@@ -87,17 +87,17 @@ namespace PlugGo
                 options.AddPolicy("CanModerateForum", policy =>
                     policy.RequireRole(ForumRoles.Admin, ForumRoles.ForumModerator, ForumRoles.Owner));
 
-                // ✅ Управление на забранени думи
+                //  Управление на забранени думи
                 // Само: Owner, Admin, ForumModerator (по твое изискване)
                 options.AddPolicy("CanManageForbiddenWords", policy =>
                     policy.RequireRole(ForumRoles.Owner, ForumRoles.Admin, ForumRoles.ForumModerator));
             });
 
             // 2) Регистрация на Forum Service (DI)
-            // ✅ Пълен namespace, за да няма ambiguous reference
+            //  Пълен namespace, за да няма ambiguous reference
             builder.Services.AddScoped<IForumService, PlugGo.Services.Forums.ForumService>();
 
-            // ✅ Content censor service (динамична цензура / маркиране за модератори)
+            //  Content censor service (динамична цензура / маркиране за модератори)
             builder.Services.AddScoped<IContentCensorService, ContentCensorService>();
 
             // 3) SignalR за чат-изираните теми

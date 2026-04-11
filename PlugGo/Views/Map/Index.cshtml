@@ -55,7 +55,8 @@
         const markersById = new Map();
         const markersApp = new Map();
         let inflightId = 0, fetching = false;
-        let lastViewport = { center: null, zoom: null };
+        let lastViewport = { center: null, zoom: null, key: null };
+        let clusterEnabled = false;
 
         let userMarker = null;
         let userPulseCircle = null;
@@ -106,8 +107,29 @@
             return null;
         }
 
+        window.toggleIwHours = function (btn) {
+            if (!btn) return false;
+
+            const hours = btn.closest('.iw-hours');
+            if (!hours) return false;
+
+            const content = hours.querySelector('[data-hours-content]');
+            const chev = hours.querySelector('.iw-hours__chev');
+
+            if (!content) return false;
+
+            const isOpen = content.classList.toggle('open');
+
+            if (chev) {
+                chev.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            }
+
+            return false;
+        };
+
         function buildHoursHtml(raw) {
             const v = tryParseHours(raw);
+
             if (!v) {
                 return `
                   <div class="iw-hours">
@@ -128,9 +150,11 @@
                 const safe = String(v.text).replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 return `
                   <div class="iw-hours">
-                    <button class="iw-hours__toggle" type="button" data-action="toggle-hours">
+                    <button class="iw-hours__toggle" type="button" onclick="return window.toggleIwHours(this)">
                       <span>Работно време</span>
-                      <svg class="iw-hours__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+                      <svg class="iw-hours__chev" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/>
+                      </svg>
                     </button>
                     <div class="iw-hours__content" data-hours-content>
                       <div class="iw-hours__text">${safe}</div>
@@ -154,9 +178,11 @@
 
             return `
               <div class="iw-hours">
-                <button class="iw-hours__toggle" type="button" data-action="toggle-hours">
+                <button class="iw-hours__toggle" type="button" onclick="return window.toggleIwHours(this)">
                   <span>Работно време</span>
-                  <svg class="iw-hours__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+                  <svg class="iw-hours__chev" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/>
+                  </svg>
                 </button>
                 <div class="iw-hours__content" data-hours-content>
                   <div class="iw-scroll">
@@ -172,8 +198,10 @@
         }
 
         function dist(a, b) {
-            const R = 6371000, toRad = v => v * Math.PI / 180;
-            const dφ = toRad(b.lat() - a.lat()), dλ = toRad(b.lng() - a.lng());
+            const R = 6371000;
+            const toRad = v => v * Math.PI / 180;
+            const dφ = toRad(b.lat() - a.lat());
+            const dλ = toRad(b.lng() - a.lng());
             const A = Math.sin(dφ / 2) ** 2 + Math.cos(toRad(a.lat())) * Math.cos(toRad(b.lat())) * Math.sin(dλ / 2) ** 2;
             return 2 * R * Math.asin(Math.sqrt(A));
         }
@@ -184,10 +212,29 @@
             return Math.min(Math.max(Math.ceil(Math.max(dist(c, ne), dist(c, sw), dist(c, nw), dist(c, se)) * 1.05), 1500), 50000);
         }
 
+        function getBoundsKey(bounds) {
+            if (!bounds) return null;
+
+            const ne = bounds.getNorthEast();
+            const sw = bounds.getSouthWest();
+
+            return [
+                ne.lat().toFixed(4),
+                ne.lng().toFixed(4),
+                sw.lat().toFixed(4),
+                sw.lng().toFixed(4),
+                map.getZoom()
+            ].join('|');
+        }
+
         function movedMeaningfully() {
             const b = map.getBounds();
             if (!b) return false;
             if (!lastViewport.center) return true;
+
+            const currentKey = getBoundsKey(b);
+            if (lastViewport.key && currentKey === lastViewport.key) return false;
+
             const moved = dist(lastViewport.center, b.getCenter()) > viewportRadius(b) * 0.3;
             return moved || lastViewport.zoom !== map.getZoom();
         }
@@ -195,7 +242,12 @@
         function rememberViewport() {
             const b = map.getBounds();
             if (!b) return;
-            lastViewport = { center: b.getCenter(), zoom: map.getZoom() };
+
+            lastViewport = {
+                center: b.getCenter(),
+                zoom: map.getZoom(),
+                key: getBoundsKey(b)
+            };
         }
 
         const pinSvg = (fill = '#12b8a6') =>
@@ -213,7 +265,8 @@
                 position: place.geometry.location,
                 title: place.name,
                 icon: { url: pinSvg('#3B82F6'), scaledSize: new google.maps.Size(36, 36), anchor: new google.maps.Point(18, 36) },
-                opacity: 0, map
+                opacity: 0,
+                map
             });
             requestAnimationFrame(() => m.setOpacity(1));
 
@@ -255,7 +308,8 @@
                     position: pos,
                     title: s.name || 'App станция',
                     icon: { url: pinSvg('#10B981'), scaledSize: new google.maps.Size(36, 36), anchor: new google.maps.Point(18, 36) },
-                    map, opacity: 0
+                    map,
+                    opacity: 0
                 });
                 requestAnimationFrame(() => m.setOpacity(1));
 
@@ -313,43 +367,19 @@
             if (!card) return;
 
             const x = card.querySelector('.iw-x');
-            if (x) x.onclick = () => info.close();
-
-            const toggle = card.querySelector('[data-action="toggle-hours"]');
-            const content = card.querySelector('[data-hours-content]');
-            const chev = card.querySelector('.iw-hours__chev');
-
-            if (content && !content.classList.contains('open')) {
-                content.classList.add('open');
-                if (chev) chev.style.transform = 'rotate(180deg)';
+            if (x) {
+                x.onclick = () => info.close();
             }
 
-            if (toggle && content) {
-                toggle.addEventListener('click', () => {
-                    content.classList.toggle('open');
-                    if (chev) {
-                        chev.style.transform = content.classList.contains('open')
-                            ? 'rotate(180deg)'
-                            : 'rotate(0deg)';
-                    }
-                });
-            }
-
-            const events = ['wheel', 'mousewheel', 'DOMMouseScroll', 'touchmove'];
-
-            const scrollers = card.querySelectorAll('.iw-scroll');
-            const stopOnly = (e) => e.stopPropagation();
+            const scrollers = card.querySelectorAll('.iw-scroll, .iw-body');
             scrollers.forEach(el => {
-                ['wheel', 'mousewheel', 'DOMMouseScroll'].forEach(ev => {
-                    el.addEventListener(ev, stopOnly, { passive: true });
-                });
+                const stopOnly = (e) => e.stopPropagation();
+
+                el.addEventListener('wheel', stopOnly, { passive: true });
+                el.addEventListener('mousewheel', stopOnly, { passive: true });
+                el.addEventListener('DOMMouseScroll', stopOnly, { passive: true });
                 el.addEventListener('touchmove', stopOnly, { passive: true });
             });
-
-            if (content) {
-                const block = (e) => { e.stopPropagation(); e.preventDefault(); };
-                events.forEach(ev => content.addEventListener(ev, block, { passive: false }));
-            }
         }
 
         function escapeHtml(t) {
@@ -359,34 +389,69 @@
         function applyVisibilityByFilter() {
             const b = map.getBounds();
             const mode = sources[sourceIndex];
+            let changed = false;
 
             markersById.forEach(m => {
                 const vis = (!b) ? true : inBounds(b, m.getPosition());
                 const show = (mode === 'Всички' || mode === 'Google') && vis;
-                if (m.getVisible() !== show) m.setVisible(show);
+                if (m.getVisible() !== show) {
+                    m.setVisible(show);
+                    changed = true;
+                }
             });
 
             markersApp.forEach(m => {
                 const vis = (!b) ? true : inBounds(b, m.getPosition());
                 const show = (mode === 'Всички' || mode === 'App') && vis;
-                if (m.getVisible() !== show) m.setVisible(show);
+                if (m.getVisible() !== show) {
+                    m.setVisible(show);
+                    changed = true;
+                }
             });
 
-            refreshCluster();
+            if (changed) {
+                refreshCluster();
+            }
         }
 
         function hideAllStationMarkers() {
-            markersById.forEach(m => m.setVisible(false));
-            markersApp.forEach(m => m.setVisible(false));
-            refreshCluster();
+            let changed = false;
+
+            markersById.forEach(m => {
+                if (m.getVisible()) {
+                    m.setVisible(false);
+                    changed = true;
+                }
+            });
+
+            markersApp.forEach(m => {
+                if (m.getVisible()) {
+                    m.setVisible(false);
+                    changed = true;
+                }
+            });
+
+            if (changed) {
+                refreshCluster();
+            }
         }
 
         function refreshCluster() {
+            if (!clusterEnabled) return;
+
             const hasMC = !!(window.markerClusterer && window.markerClusterer.MarkerClusterer);
             if (!hasMC) return;
-            const allMarkers = [...Array.from(markersById.values()), ...Array.from(markersApp.values())];
+
+            const allMarkers = [
+                ...Array.from(markersById.values()).filter(m => m.getVisible()),
+                ...Array.from(markersApp.values()).filter(m => m.getVisible())
+            ];
+
             if (!cluster) {
-                cluster = new markerClusterer.MarkerClusterer({ map, markers: allMarkers });
+                cluster = new markerClusterer.MarkerClusterer({
+                    map,
+                    markers: allMarkers
+                });
             } else {
                 cluster.clearMarkers();
                 cluster.addMarkers(allMarkers);
@@ -444,7 +509,9 @@
             setBusy(true, 'Търся зарядни…');
             const runId = ++inflightId;
 
-            const center = bounds.getCenter(), radius = viewportRadius(bounds);
+            const center = bounds.getCenter();
+            const radius = viewportRadius(bounds);
+
             const strict = await nearby({ location: center, radius, type: EV_TYPE });
             let list = strict.results.filter(p => p?.geometry?.location && inBounds(bounds, p.geometry.location) && isStrictEV(p));
 
@@ -452,9 +519,11 @@
                 setBusy(true, 'Търся зарядни… (разширено)');
                 const kw = await nearby({ location: center, radius, keyword: 'EV charging зарядна заряд електромобил' });
                 list = kw.results.filter(p => p?.geometry?.location && inBounds(bounds, p.geometry.location) && looksLikeEV(p));
+
                 if (list.length === 0) {
                     const ts = await textSearch({ location: center, radius, query: 'EV charging station' });
                     list = ts.results.filter(p => p?.geometry?.location && inBounds(bounds, p.geometry.location) && looksLikeEV(p));
+
                     if (list.length === 0) {
                         setBusy(false, 'Няма зарядни в този изглед.');
                         rememberViewport();
@@ -471,7 +540,9 @@
 
             for (const p of list) {
                 const m = getOrCreateMarker(p);
-                m.setMap(map);
+                if (!m.getMap()) {
+                    m.setMap(map);
+                }
             }
 
             setBusy(false, list.length ? `Намерени (Google): ${list.length}` : 'Няма Google станции в този изглед.');
@@ -494,14 +565,20 @@
         function getUserPositionPrecise({ overallBudgetMs = 15000, bestWantedAcc = 120 } = {}) {
             return new Promise(resolve => {
                 if (!navigator.geolocation) return resolve(null);
-                let best = null, watchId = null, finished = false;
+
+                let best = null;
+                let watchId = null;
+                let finished = false;
+
                 const finish = () => {
                     if (finished) return;
                     finished = true;
                     if (watchId != null) navigator.geolocation.clearWatch(watchId);
                     resolve(best);
                 };
+
                 const timer = setTimeout(finish, overallBudgetMs);
+
                 const consider = (pos) => {
                     if (!pos) return;
                     if (!best || (pos.coords.accuracy || Infinity) < (best.coords.accuracy || Infinity)) {
@@ -512,6 +589,7 @@
                         }
                     }
                 };
+
                 navigator.geolocation.getCurrentPosition(
                     (pos) => {
                         consider(pos);
@@ -606,7 +684,9 @@
         }
 
         function animateMarkerTo(marker, newPosition, duration = 800) {
-            const start = marker.getPosition(), startTime = performance.now();
+            const start = marker.getPosition();
+            const startTime = performance.now();
+
             function step(now) {
                 const t = Math.min((now - startTime) / duration, 1);
                 const lat = start.lat() + (newPosition.lat - start.lat()) * t;
@@ -614,6 +694,7 @@
                 marker.setPosition(new google.maps.LatLng(lat, lng));
                 if (t < 1) requestAnimationFrame(step);
             }
+
             requestAnimationFrame(step);
         }
 
@@ -653,6 +734,7 @@
 
         function findNearestStation() {
             setBusy(true, 'Търся най-близката станция…');
+
             (async () => {
                 let origin = null;
 
@@ -677,7 +759,8 @@
                 applyVisibilityByFilter();
 
                 const originLL = origin instanceof google.maps.LatLng ? origin : new google.maps.LatLng(origin);
-                let best = null, bestD = Infinity;
+                let best = null;
+                let bestD = Infinity;
 
                 const consider = (m) => {
                     if (!m.getVisible()) return;
@@ -736,7 +819,9 @@
                 const nearest = candidates[0];
 
                 const m = getOrCreateMarker(nearest);
-                m.setMap(map);
+                if (!m.getMap()) {
+                    m.setMap(map);
+                }
                 m.setVisible(true);
                 map.panTo(m.getPosition());
                 map.setZoom(16);
@@ -799,6 +884,8 @@
                 gestureHandling: 'cooperative'
             });
 
+            clusterEnabled = false;
+
             places = new google.maps.places.PlacesService(map);
             geocoder = new google.maps.Geocoder();
 
@@ -819,11 +906,13 @@
             document.getElementById('btn-manual').addEventListener('click', toggleManualMode);
             document.getElementById('btn-reset').addEventListener('click', () => {
                 manualMode = false;
+                document.getElementById('btn-manual').classList.remove('active');
                 document.getElementById('map').classList.remove('crosshair');
                 map.setCenter({ lat: 42.7339, lng: 25.4858 });
                 map.setZoom(7);
                 showZoomHint();
                 hideAllStationMarkers();
+                rememberViewport();
             });
 
             document.getElementById('btnPrev').addEventListener('click', switchPrev);
@@ -835,6 +924,7 @@
             });
 
             updateSourceLabel();
+
             map.addListener('click', async (e) => {
                 if (!manualMode) return;
                 const lat = e.latLng.lat(), lng = e.latLng.lng();
@@ -843,6 +933,7 @@
                 map.panTo({ lat, lng });
                 map.setZoom(15);
                 manualMode = false;
+                document.getElementById('btn-manual').classList.remove('active');
                 document.getElementById('map').classList.remove('crosshair');
             });
 

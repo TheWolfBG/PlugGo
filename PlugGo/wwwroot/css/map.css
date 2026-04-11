@@ -1,5 +1,4 @@
-﻿/* Палитра */
-:root {
+﻿:root {
     --pg-teal: #18e0b5;
     --pg-blue: #3ea2ff;
     --pg-dk-1: #0f1a2a;
@@ -7,7 +6,6 @@
     --pg-text: #eaf2ff;
 }
 
-/* Тулбар / статус */
 .map-toolbar {
     display: flex;
     gap: .5rem;
@@ -15,7 +13,6 @@
     justify-content: space-between;
 }
 
-/* Градиентни ghost бутони (зелено-сини) */
 .btn-ghost {
     border: 1px solid rgba(140,180,255,.28);
     background: linear-gradient(135deg, rgba(24,224,181,.20), rgba(62,162,255,.20));
@@ -32,6 +29,12 @@
         border-color: rgba(24,224,181,.55);
         background: linear-gradient(135deg, rgba(24,224,181,.32), rgba(62,162,255,.32));
         box-shadow: 0 8px 24px rgba(0,0,0,.22);
+    }
+
+    .btn-ghost.active {
+        border-color: rgba(24,224,181,.65);
+        background: linear-gradient(135deg, rgba(24,224,181,.34), rgba(62,162,255,.34));
+        box-shadow: 0 8px 24px rgba(0,0,0,.22), inset 0 0 0 1px rgba(24,224,181,.18);
     }
 
 .status-badge {
@@ -63,11 +66,12 @@
 
 #map {
     height: 70vh;
-    border-radius: 14px;
+    border-radius: 18px;
     overflow: hidden;
     cursor: default;
-    border: 1px solid rgba(164,246,255,.12);
-    box-shadow: 0 14px 42px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.04);
+    border: 1px solid rgba(164,246,255,.10);
+    background: linear-gradient(180deg, rgba(13, 25, 41, 0.95), rgba(10, 20, 34, 0.95));
+    box-shadow: 0 18px 46px rgba(0,0,0,.36), inset 0 0 0 1px rgba(255,255,255,.03), 0 0 0 1px rgba(62,162,255,.04);
 }
 
 .hint {
@@ -80,7 +84,6 @@
     cursor: crosshair !important;
 }
 
-/* Превключвател */
 .source-switcher {
     display: flex;
     align-items: center;
@@ -110,7 +113,6 @@
         transform: scale(.98);
     }
 
-/* Етикетът в средата – като чип с градиент */
 .switch-label {
     font-weight: 800;
     letter-spacing: .2px;
@@ -142,17 +144,18 @@
     .legend .g {
         background: #3B82F6;
     }
-    /* Google */
+
     .legend .a {
         background: #10B981;
     }
-/* App */
 
-/* ---- PlugGO InfoWindow card ---- */
 .iw-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
     width: 360px;
     max-width: 86vw;
-    background: radial-gradient(120% 120% at 0% 0%, rgba(24,224,181,.20), transparent 60%), radial-gradient(120% 120% at 100% 100%, rgba(62,162,255,.22), transparent 55%), #0f1a28;
+    background: radial-gradient(120% 120% at 0% 0%, rgba(24,224,181,.20), transparent 60%), radial-gradient(120% 120% at 100% 100%, rgba(62,162,255,.22), transparent 55%), linear-gradient(180deg, #0d1827 0%, #102034 100%);
     color: #e7fbff;
     border: 1px solid rgba(164,246,255,.14);
     border-radius: 16px;
@@ -175,6 +178,7 @@
 }
 
 .iw-header {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     gap: .6rem;
@@ -186,7 +190,7 @@
     width: 28px;
     height: 28px;
     border-radius: 8px;
-    background: linear-gradient(135deg,var(--pg-teal),var(--pg-blue));
+    background: linear-gradient(135deg, var(--pg-teal), var(--pg-blue));
     display: inline-grid;
     place-items: center;
     color: #032a2e;
@@ -201,7 +205,10 @@
 }
 
 .iw-body {
-    padding: .85rem .95rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: visible;
+    padding: .85rem .95rem 1.1rem;
 }
 
 .iw-row {
@@ -250,7 +257,6 @@
     border: 1px solid rgba(24,224,181,.28);
 }
 
-/* Таблица с работно време */
 .hours-table {
     width: 100%;
     border-collapse: collapse;
@@ -258,7 +264,8 @@
     margin-top: .2rem;
 }
 
-    .hours-table th, .hours-table td {
+    .hours-table th,
+    .hours-table td {
         padding: .30rem .4rem;
         border-bottom: 1px dashed rgba(255,255,255,.07);
     }
@@ -274,17 +281,14 @@
         color: #e9fdff;
     }
 
-/* вътрешен скрол */
 .iw-scroll {
-    max-height: 56vh;
-    overflow: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    pointer-events: auto;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
 }
 
-/* Футър на картата */
 .iw-footer {
+    flex: 0 0 auto;
     padding: .6rem .95rem .85rem;
     display: flex;
     gap: .5rem;
@@ -310,7 +314,6 @@
         box-shadow: 0 8px 18px rgba(0,0,0,.25);
     }
 
-/* Нашият close */
 .iw-x {
     position: absolute;
     top: 10px;
@@ -327,6 +330,7 @@
     font-weight: 700;
     cursor: pointer;
     transition: transform .12s, background .2s, box-shadow .2s;
+    z-index: 2;
 }
 
     .iw-x:hover {
@@ -343,11 +347,34 @@
 }
 
 .gm-style .gm-style-iw-d {
-    overflow: auto !important; /* вместо visible */
-    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    max-height: min(82vh, 720px) !important;
+    padding: 0 6px 0 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,.25) transparent;
 }
 
-.gm-style .gm-style-iw-tc::after, .gm-style .gm-style-iw-t::after {
+    .gm-style .gm-style-iw-d::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .gm-style .gm-style-iw-d::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,.25);
+        border-radius: 8px;
+    }
+
+    .gm-style .gm-style-iw-d:hover::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,.45);
+    }
+
+.gm-style .gm-style-iw-tc::after,
+.gm-style .gm-style-iw-t::after {
     display: none !important;
 }
 
@@ -355,7 +382,16 @@
     display: none !important;
 }
 
-/* ===== Работно време (разгъваемо) ===== */
+.gm-style .gm-style-iw-c,
+.gm-style .gm-style-iw-d,
+.gm-style .gm-style-iw-t {
+    background: transparent !important;
+}
+
+.gm-style .gm-style-iw-chr {
+    display: none !important;
+}
+
 .iw-hours {
     margin-top: .25rem;
 }
@@ -411,10 +447,13 @@
 .iw-hours__content {
     max-height: 0;
     overflow: hidden;
-    transition: max-height .25s ease;
+    opacity: 0;
+    transition: max-height .25s ease, opacity .18s ease;
 }
+
     .iw-hours__content.open {
-        max-height: 60vh;
+        max-height: 1000px;
+        opacity: 1;
     }
 
 .iw-hours__text {
@@ -422,10 +461,9 @@
     color: #e9fdff;
 }
 
-
 body.pg-surface {
     min-height: 100vh;
-    background: radial-gradient(1400px 800px at 22% -260px, rgba(62,162,255,.35) 0%, rgba(62,162,255,0) 62%), radial-gradient(1200px 700px at 84% -220px, rgba(24,224,181,.30) 0%, rgba(24,224,181,0) 60%), linear-gradient(180deg,var(--pg-dk-1) 0%, var(--pg-dk-2) 55%, var(--pg-dk-1) 100%);
+    background: radial-gradient(1400px 800px at 22% -260px, rgba(62,162,255,.35) 0%, rgba(62,162,255,0) 62%), radial-gradient(1200px 700px at 84% -220px, rgba(24,224,181,.30) 0%, rgba(24,224,181,0) 60%), linear-gradient(180deg, var(--pg-dk-1) 0%, var(--pg-dk-2) 55%, var(--pg-dk-1) 100%);
     color: var(--pg-text);
 }
 
@@ -456,27 +494,20 @@ body.pg-surface {
     body.pg-surface #map + * {
         display: none !important;
     }
-.gm-style .gm-style-iw-d,
-.iw-scroll {
+
+.iw-scroll,
+.iw-body {
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
 }
 
-    .iw-scroll::-webkit-scrollbar {
-        width: 8px;
-    }
-
-    .iw-scroll::-webkit-scrollbar-thumb {
-        background: rgba(255,255,255,.25);
-        border-radius: 8px;
-    }
-
-    .iw-scroll:hover::-webkit-scrollbar-thumb {
-        background: rgba(255,255,255,.45);
-    }
-
 .iw-scroll,
-.iw-hours__content.open {
+.iw-body,
+.gm-style .gm-style-iw-d {
     touch-action: pan-y !important;
+    pointer-events: auto !important;
+}
+
+.iw-hours__content.open {
     pointer-events: auto !important;
 }

@@ -9,7 +9,7 @@
             <i class="bi bi-person-circle me-1"></i>@User.Identity?.Name
         </li>
 
-        @* 🧭 Админ меню — показва се само за Admin, Owner и ForumModerator *@
+        @*  Админ меню — показва се само за Admin, Owner и ForumModerator *@
         @if (User.IsInRole("Admin") || User.IsInRole("Owner") || User.IsInRole("ForumModerator"))
         {
             <li class="nav-item dropdown admin-menu">

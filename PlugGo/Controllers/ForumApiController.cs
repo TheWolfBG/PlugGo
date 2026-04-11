@@ -23,7 +23,7 @@ namespace PlugGo.Controllers
         }
 
         // ===== Съобщения в тема (връща роли на автора, edit време и ban статус) =====
-        // ✅ НОВО: htmlContent минава през ContentCensorService динамично според ролята на ВИЖДАЩИЯ
+        //  НОВО: htmlContent минава през ContentCensorService динамично според ролята на ВИЖДАЩИЯ
         [HttpGet("topic/{id}/messages")]
         public async Task<IActionResult> Messages(int id)
         {
@@ -39,7 +39,7 @@ namespace PlugGo.Controllers
                 return Forbid();
             }
 
-            // ✅ зрителят има ли привилегия (да вижда думата, маркирана в червено)
+            //  зрителят има ли привилегия (да вижда думата, маркирана в червено)
             var viewerIsPrivileged =
                 User.IsInRole(ForumRoles.Admin) ||
                 User.IsInRole(ForumRoles.ForumModerator) ||
@@ -104,7 +104,7 @@ namespace PlugGo.Controllers
                 }
             }
 
-            // ✅ НОВО: htmlContent се генерира динамично тук
+            //  НОВО: htmlContent се генерира динамично тук
             var result = new List<object>(posts.Count);
 
             foreach (var p in posts)
@@ -133,8 +133,8 @@ namespace PlugGo.Controllers
                                     adminIds.Contains(p.AuthorId) ||
                                     modIds.Contains(p.AuthorId),
 
-                    rawContent = p.Content, // ✅ raw за edit
-                    htmlContent = htmlContent, // ✅ динамичен html
+                    rawContent = p.Content, //  raw за edit
+                    htmlContent = htmlContent, //  динамичен html
 
                     authorDisplayName = p.AuthorDisplayName,
 

@@ -7,116 +7,193 @@
 
 <link rel="stylesheet" href="~/css/station-request-create.css" asp-append-version="true" />
 
-<div class="container py-3">
-    <h2 class="mb-3">Заяви нова зарядна станция</h2>
-
-    <form asp-action="Create" method="post" class="card p-3 shadow-sm" enctype="multipart/form-data">
-        @Html.AntiForgeryToken()
-
-        <div class="mb-3">
-            <label class="form-label">Име на станцията</label>
-            <input asp-for="Name" class="form-control" placeholder="Въведи име" />
-            <span asp-validation-for="Name" class="text-danger"></span>
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label">Описание</label>
-            <textarea asp-for="Description" class="form-control" rows="3" placeholder="Кратко описание, достъп, паркинг и др."></textarea>
-            <span asp-validation-for="Description" class="text-danger"></span>
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label">Цена (€/kWh)</label>
-            <input asp-for="PriceEurPerKwh" class="form-control" type="number" step="0.0001" min="0" placeholder="Пример: 0.49" />
-            <span asp-validation-for="PriceEurPerKwh" class="text-danger"></span>
-            <div class="form-text">Въведи цена в евро за 1 kWh. Пример: 0.49</div>
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label">Типове конектори</label>
-            <div class="d-flex flex-wrap gap-2">
-                <label class="form-check"><input class="form-check-input conn" type="checkbox" value="Type 2"> Type 2</label>
-                <label class="form-check"><input class="form-check-input conn" type="checkbox" value="CCS"> CCS</label>
-                <label class="form-check"><input class="form-check-input conn" type="checkbox" value="CHAdeMO"> CHAdeMO</label>
-                <label class="form-check"><input class="form-check-input conn" type="checkbox" value="Schuko"> Schuko</label>
+<div class="sr-page">
+    <div class="sr-shell">
+        <div class="sr-header">
+            <div>
+                <div class="sr-kicker">Нова заявка</div>
+                <h1 class="sr-title">Заяви нова зарядна станция</h1>
+                <p class="sr-subtitle">Добави нова станция, избери местоположение, работно време и конектори. Заявката ще бъде изпратена за одобрение.</p>
             </div>
         </div>
 
-        <div class="mb-3">
-            <label class="form-label">Избери място на картата</label>
-            <div id="sr-map" style="height:400px;border-radius:12px;"></div>
-            <small class="text-muted d-block mt-1">Кликни на картата или натисни бутона, за да избереш място.</small>
-            <button type="button" id="btn-mypos" class="btn btn-outline-secondary btn-sm mt-2">📍 Моето местоположение</button>
-        </div>
+        <form asp-action="Create" method="post" class="sr-card" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
 
-        <div class="mb-3">
-            <label class="form-label">Работно време</label>
-            <div class="form-check mb-2">
-                <input class="form-check-input" type="checkbox" id="sr-247">
-                <label class="form-check-label" for="sr-247">Работи 24/7</label>
+            <div asp-validation-summary="ModelOnly" class="sr-validation-summary"></div>
+
+            <div class="sr-grid">
+                <div class="sr-field">
+                    <label class="sr-label">Име на станцията</label>
+                    <input asp-for="Name" class="sr-input" placeholder="Въведи име" />
+                    <span asp-validation-for="Name" class="sr-validation"></span>
+                </div>
+
+                <div class="sr-field sr-field--full">
+                    <label class="sr-label">Описание</label>
+                    <textarea asp-for="Description" class="sr-input sr-textarea" rows="3" placeholder="Кратко описание, достъп, паркинг и др."></textarea>
+                    <span asp-validation-for="Description" class="sr-validation"></span>
+                </div>
+
+                <div class="sr-field">
+                    <label class="sr-label">Цена (€/kWh)</label>
+                    <input asp-for="PriceEurPerKwh" class="sr-input" type="number" step="0.0001" min="0" placeholder="Пример: 0.49" />
+                    <span asp-validation-for="PriceEurPerKwh" class="sr-validation"></span>
+                    <div class="sr-help">Въведи цена в евро за 1 kWh. Пример: 0.49</div>
+                </div>
+
+                <div class="sr-field">
+                    <label class="sr-label">Типове конектори</label>
+                    <div class="sr-check-grid">
+                        <label class="sr-check-chip">
+                            <input class="conn" type="checkbox" value="Type 2">
+                            <span>Type 2</span>
+                        </label>
+                        <label class="sr-check-chip">
+                            <input class="conn" type="checkbox" value="CCS">
+                            <span>CCS</span>
+                        </label>
+                        <label class="sr-check-chip">
+                            <input class="conn" type="checkbox" value="CHAdeMO">
+                            <span>CHAdeMO</span>
+                        </label>
+                        <label class="sr-check-chip">
+                            <input class="conn" type="checkbox" value="Schuko">
+                            <span>Schuko</span>
+                        </label>
+                    </div>
+                </div>
             </div>
 
-            <table class="table table-sm align-middle">
-                <thead>
-                    <tr><th>Ден</th><th>Отворено</th><th>От</th><th>До</th></tr>
-                </thead>
-                <tbody id="sr-hours-body">
-                    @{
-                        string[] days = new[] { "Понеделник", "Вторник", "Сряда", "Четвъртък", "Петък", "Събота", "Неделя" };
-                        string[] keys = new[] { "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
-                        for (int i = 0; i < 7; i++)
-                        {
-                            <tr data-key="@keys[i]">
-                                <td>@days[i]</td>
-                                <td><input type="checkbox" class="form-check-input sr-open"></td>
-                                <td><input type="time" class="form-control form-control-sm sr-open-from" disabled></td>
-                                <td><input type="time" class="form-control form-control-sm sr-open-to" disabled></td>
+            <section class="sr-section">
+                <div class="sr-section__head">
+                    <div>
+                        <h2 class="sr-section__title">Избери място на картата</h2>
+                        <p class="sr-section__text">Кликни на картата или използвай бутона, за да избереш точно местоположение.</p>
+                    </div>
+                </div>
+
+                <div class="sr-map-wrap">
+                    <div id="sr-map"></div>
+                </div>
+
+                <div class="sr-map-actions">
+                    <button type="button" id="btn-mypos" class="sr-btn sr-btn--ghost">Моето местоположение</button>
+                </div>
+            </section>
+
+            <section class="sr-section">
+                <div class="sr-section__head">
+                    <div>
+                        <h2 class="sr-section__title">Работно време</h2>
+                        <p class="sr-section__text">Отбележи в кои дни работи станцията и въведи часовете.</p>
+                    </div>
+                </div>
+
+                <div class="sr-switch-row">
+                    <label class="sr-switch">
+                        <input type="checkbox" id="sr-247">
+                        <span class="sr-switch__box"></span>
+                        <span class="sr-switch__label">Работи 24/7</span>
+                    </label>
+                </div>
+
+                <div class="sr-table-wrap">
+                    <table class="sr-table">
+                        <thead>
+                            <tr>
+                                <th>Ден</th>
+                                <th>Отворено</th>
+                                <th>От</th>
+                                <th>До</th>
                             </tr>
-                        }
-                    }
-                </tbody>
-            </table>
-        </div>
+                        </thead>
+                        <tbody id="sr-hours-body">
+                            @{
+                                string[] days = new[] { "Понеделник", "Вторник", "Сряда", "Четвъртък", "Петък", "Събота", "Неделя" };
+                                string[] keys = new[] { "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
+                                for (int i = 0; i < 7; i++)
+                                {
+                                    <tr data-key="@keys[i]">
+                                        <td class="sr-day">@days[i]</td>
+                                        <td>
+                                            <label class="sr-mini-check">
+                                                <input type="checkbox" class="sr-open">
+                                                <span>Да</span>
+                                            </label>
+                                        </td>
+                                        <td>
+                                            <input type="time" class="sr-input sr-input--time sr-open-from" disabled>
+                                        </td>
+                                        <td>
+                                            <input type="time" class="sr-input sr-input--time sr-open-to" disabled>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
-        <!-- Снимки -->
-        <div class="mb-3">
-            <label class="form-label">Снимки (по избор)</label>
-            <input type="file" name="photos" class="form-control" accept=".jpg,.jpeg,.png,.webp" multiple />
-            <div id="photos-preview" class="d-flex flex-wrap gap-2 mt-2"></div>
-            <div class="form-text">Допустими: JPG/PNG/WebP, до 10MB на файл.</div>
-        </div>
+            <section class="sr-section">
+                <div class="sr-section__head">
+                    <div>
+                        <h2 class="sr-section__title">Снимки</h2>
+                        <p class="sr-section__text">Добавянето на снимки е по избор, но помага при прегледа на заявката.</p>
+                    </div>
+                </div>
 
-        <div class="mt-3 d-flex gap-2">
-            <button type="submit" class="btn btn-primary px-4">Изпрати заявката</button>
-            <a asp-action="Index" class="btn btn-outline-secondary">Назад</a>
-        </div>
+                <div class="sr-field sr-field--full">
+                    <label class="sr-label">Снимки (по избор)</label>
+                    <input type="file" name="photos" class="sr-input sr-file" accept=".jpg,.jpeg,.png,.webp" multiple />
+                    <div id="photos-preview" class="sr-preview-grid"></div>
+                    <div class="sr-help">Допустими: JPG/PNG/WebP, до 10MB на файл.</div>
+                </div>
+            </section>
 
-        <input type="hidden" asp-for="Lat" id="Lat" />
-        <input type="hidden" asp-for="Lng" id="Lng" />
-        <input type="hidden" asp-for="ConnectorTypesCsv" id="ConnectorTypesCsv" />
-        <input type="hidden" asp-for="OpeningHours" id="OpeningHours" />
-        <input type="hidden" asp-for="Address" id="Address" />
-    </form>
+            <div class="sr-actions">
+                <button type="submit" class="sr-btn sr-btn--primary">Изпрати заявката</button>
+                <a asp-action="Index" class="sr-btn sr-btn--secondary">Назад</a>
+            </div>
+
+            <input type="hidden" asp-for="Lat" id="Lat" />
+            <input type="hidden" asp-for="Lng" id="Lng" />
+            <input type="hidden" asp-for="ConnectorTypesCsv" id="ConnectorTypesCsv" />
+            <input type="hidden" asp-for="OpeningHours" id="OpeningHours" />
+            <input type="hidden" asp-for="Address" id="Address" />
+        </form>
+    </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 
     <script>
-        // preview на снимките
         document.querySelector('input[name="photos"]')?.addEventListener('change', (e) => {
             const holder = document.getElementById('photos-preview');
             holder.innerHTML = '';
             const files = Array.from(e.target.files || []);
+
             files.forEach(f => {
                 if (!f.type.startsWith('image/')) return;
+
                 const url = URL.createObjectURL(f);
+                const card = document.createElement('div');
+                card.className = 'sr-preview-card';
+
                 const img = document.createElement('img');
-                img.src = url; img.alt = f.name;
-                img.style.width = '120px'; img.style.height = '90px';
-                img.style.objectFit = 'cover';
-                img.className = 'rounded border';
-                holder.appendChild(img);
+                img.src = url;
+                img.alt = f.name;
+                img.className = 'sr-preview-image';
+
+                const meta = document.createElement('div');
+                meta.className = 'sr-preview-meta';
+                meta.textContent = f.name;
+
+                card.appendChild(img);
+                card.appendChild(meta);
+                holder.appendChild(card);
             });
         });
     </script>
@@ -129,10 +206,12 @@
           const lng = typeof pos.lng === 'function' ? pos.lng() : pos.lng;
           return { lat: Number(lat), lng: Number(lng) };
         }
+
         function setHidden(coords) {
           document.getElementById('Lat').value = coords.lat.toString();
           document.getElementById('Lng').value = coords.lng.toString();
         }
+
         function placeMarker(pos) {
           const p = toCoords(pos);
           if (!marker) marker = new google.maps.Marker({ position: p, map });
@@ -140,6 +219,7 @@
           setHidden(p);
           reverseGeocode(p);
         }
+
         function reverseGeocode(coords) {
           if (!geocoder) geocoder = new google.maps.Geocoder();
           geocoder.geocode({ location: coords }, (results, status) => {
@@ -149,36 +229,52 @@
             }
           });
         }
+
         function initRequestMap() {
           map = new google.maps.Map(document.getElementById('sr-map'), {
-            center: { lat: 42.7339, lng: 25.4858 }, zoom: 7, mapTypeControl: false, streetViewControl: false
+            center: { lat: 42.7339, lng: 25.4858 },
+            zoom: 7,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: true
           });
+
           geocoder = new google.maps.Geocoder();
 
           map.addListener('click', (e) => placeMarker(e.latLng));
 
           document.getElementById('btn-mypos').addEventListener('click', () => {
             if (!navigator.geolocation) return;
+
             navigator.geolocation.getCurrentPosition(p => {
               const loc = { lat: p.coords.latitude, lng: p.coords.longitude };
-              placeMarker(loc); map.panTo(loc); map.setZoom(15);
+              placeMarker(loc);
+              map.panTo(loc);
+              map.setZoom(15);
             });
           });
 
           document.querySelector('form').addEventListener('submit', (ev) => {
             buildOpeningHours();
             buildConnectors();
+
             const lat = document.getElementById('Lat').value;
             const lng = document.getElementById('Lng').value;
-            if (!lat || !lng) { ev.preventDefault(); alert('Избери местоположение на картата.'); }
+
+            if (!lat || !lng) {
+              ev.preventDefault();
+              alert('Избери местоположение на картата.');
+            }
           });
         }
+
         window.initRequestMap = initRequestMap;
 
         function buildConnectors() {
           const vals = Array.from(document.querySelectorAll('.conn:checked')).map(x => x.value.trim());
           document.getElementById('ConnectorTypesCsv').value = vals.join(', ');
         }
+
         document.querySelectorAll('.conn').forEach(c => c.addEventListener('change', buildConnectors));
 
         const hoursBody = document.getElementById('sr-hours-body');
@@ -186,15 +282,17 @@
 
         function buildOpeningHours() {
           const obj = { is247: is247.checked, days: {} };
+
           if (!is247.checked) {
             hoursBody.querySelectorAll('tr').forEach(tr => {
               const key = tr.dataset.key;
               const open = tr.querySelector('.sr-open').checked;
               const from = tr.querySelector('.sr-open-from').value || null;
-              const to   = tr.querySelector('.sr-open-to').value   || null;
+              const to = tr.querySelector('.sr-open-to').value || null;
               obj.days[key] = { open, from, to };
             });
           }
+
           document.getElementById('OpeningHours').value = JSON.stringify(obj);
         }
 
@@ -203,34 +301,39 @@
             const tr = e.target.closest('tr');
             const on = e.target.checked;
             tr.querySelector('.sr-open-from').disabled = !on;
-            tr.querySelector('.sr-open-to').disabled   = !on;
+            tr.querySelector('.sr-open-to').disabled = !on;
           }
-          buildOpeningHours();
-        });
-        is247.addEventListener('change', () => {
-          const disabled = is247.checked;
-          hoursBody.querySelectorAll('tr').forEach(tr => {
-            const open = tr.querySelector('.sr-open');
-            if (disabled) {
-              tr.querySelector('.sr-open-from').disabled = true;
-              tr.querySelector('.sr-open-to').disabled   = true;
-            } else {
-              tr.querySelector('.sr-open-from').disabled = !open.checked;
-              tr.querySelector('.sr-open-to').disabled   = !open.checked;
-            }
-          });
+
           buildOpeningHours();
         });
 
-        // авто-включване при фокус
+        is247.addEventListener('change', () => {
+          const disabled = is247.checked;
+
+          hoursBody.querySelectorAll('tr').forEach(tr => {
+            const open = tr.querySelector('.sr-open');
+
+            if (disabled) {
+              tr.querySelector('.sr-open-from').disabled = true;
+              tr.querySelector('.sr-open-to').disabled = true;
+            } else {
+              tr.querySelector('.sr-open-from').disabled = !open.checked;
+              tr.querySelector('.sr-open-to').disabled = !open.checked;
+            }
+          });
+
+          buildOpeningHours();
+        });
+
         hoursBody.addEventListener('focusin', (e) => {
           if (e.target.classList.contains('sr-open-from') || e.target.classList.contains('sr-open-to')) {
             const tr = e.target.closest('tr');
             const chk = tr.querySelector('.sr-open');
+
             if (!chk.checked && !is247.checked) {
               chk.checked = true;
               tr.querySelector('.sr-open-from').disabled = false;
-              tr.querySelector('.sr-open-to').disabled   = false;
+              tr.querySelector('.sr-open-to').disabled = false;
               buildOpeningHours();
             }
           }

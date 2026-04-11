@@ -40,7 +40,7 @@ namespace PlugGo.Services.Forums
                 query = query.Where(t =>
                     EF.Functions.Like(t.Title, $"%{q}%") ||
                     EF.Functions.Like(t.Body, $"%{q}%") ||
-                    EF.Functions.Like(t.RawBody, $"%{q}%")); // ✅ търсим и в оригинала
+                    EF.Functions.Like(t.RawBody, $"%{q}%")); //  търсим и в оригинала
             }
 
             var total = await query.CountAsync(ct);
@@ -129,7 +129,7 @@ namespace PlugGo.Services.Forums
             if (!topic.IsApproved || topic.IsLocked)
                 throw new InvalidOperationException("Topic is not writable.");
 
-            // ✅ ВЕЧЕ НЕ цензурираме при запис!
+            //  ВЕЧЕ НЕ цензурираме при запис!
             content = (content ?? string.Empty).Trim();
 
             var post = new ForumPost
