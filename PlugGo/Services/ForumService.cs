@@ -40,7 +40,7 @@ namespace PlugGo.Services.Forums
                 query = query.Where(t =>
                     EF.Functions.Like(t.Title, $"%{q}%") ||
                     EF.Functions.Like(t.Body, $"%{q}%") ||
-                    EF.Functions.Like(t.RawBody, $"%{q}%")); //  търсим и в оригинала
+                    EF.Functions.Like(t.RawBody, $"%{q}%"));
             }
 
             var total = await query.CountAsync(ct);
@@ -63,22 +63,14 @@ namespace PlugGo.Services.Forums
 
         public async Task<int> CreateTopicAsync(string authorId, string authorDisplay, string title, string body, CancellationToken ct)
         {
-            // ✅ ВЕЧЕ НЕ цензурираме при запис!
-            // Пазим оригинала и цензурираме при визуализация (за да може „изключена дума“ да се разцензурира назад).
-
             title = (title ?? string.Empty).Trim();
             body = (body ?? string.Empty).Trim();
 
             var topic = new ForumTopic
             {
                 Title = title.Trim(),
-
-                // ✅ оригинал
                 RawBody = body.Trim(),
-
-                // legacy (за съвместимост)
                 Body = body.Trim(),
-
                 AuthorId = authorId,
                 AuthorDisplayName = authorDisplay,
                 CreatedUtc = DateTime.UtcNow,
@@ -94,10 +86,11 @@ namespace PlugGo.Services.Forums
         {
             var t = await _db.ForumTopics.FindAsync(new object?[] { id }, ct)
                     ?? throw new KeyNotFoundException($"Topic {id} not found");
+
             t.IsApproved = true;
             t.ApprovedUtc = DateTime.UtcNow;
-            // при одобрение началният пост е „последен“
             t.LastPostUtc = t.CreatedUtc;
+
             await _db.SaveChangesAsync(ct);
         }
 
@@ -105,6 +98,7 @@ namespace PlugGo.Services.Forums
         {
             var t = await _db.ForumTopics.FindAsync(new object?[] { id }, ct)
                     ?? throw new KeyNotFoundException($"Topic {id} not found");
+
             t.IsLocked = isLocked;
             await _db.SaveChangesAsync(ct);
         }
@@ -113,6 +107,7 @@ namespace PlugGo.Services.Forums
         {
             var t = await _db.ForumTopics.FindAsync(new object?[] { id }, ct)
                     ?? throw new KeyNotFoundException($"Topic {id} not found");
+
             t.IsDeleted = true;
             await _db.SaveChangesAsync(ct);
         }
@@ -129,7 +124,6 @@ namespace PlugGo.Services.Forums
             if (!topic.IsApproved || topic.IsLocked)
                 throw new InvalidOperationException("Topic is not writable.");
 
-            //  ВЕЧЕ НЕ цензурираме при запис!
             content = (content ?? string.Empty).Trim();
 
             var post = new ForumPost
@@ -137,20 +131,14 @@ namespace PlugGo.Services.Forums
                 TopicId = topicId,
                 AuthorId = authorId,
                 AuthorDisplayName = authorDisplay,
-
-                // ✅ оригинал
                 RawContent = content.Trim(),
-
-                // legacy
                 Content = content.Trim(),
-
                 CreatedUtc = DateTime.UtcNow,
             };
 
             _db.ForumPosts.Add(post);
             await _db.SaveChangesAsync(ct);
 
-            // attachments -> запис в БАЗАТА, не във файловата система
             if (files != null)
             {
                 foreach (var f in files)
@@ -162,8 +150,7 @@ namespace PlugGo.Services.Forums
                     using var ms = new MemoryStream();
                     await f.stream.CopyToAsync(ms, ct);
 
-                    // важно: затвори входния stream (понеже идва от Controller OpenReadStream())
-                    try { f.stream.Dispose(); } catch { /* ignore */ }
+                    try { f.stream.Dispose(); } catch { }
 
                     var isImage = f.contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
 
@@ -182,7 +169,6 @@ namespace PlugGo.Services.Forums
                 await _db.SaveChangesAsync(ct);
             }
 
-            // bump темата при нов пост
             topic.PostsCount += 1;
             topic.LastPostUtc = post.CreatedUtc;
             await _db.SaveChangesAsync(ct);
@@ -193,21 +179,15 @@ namespace PlugGo.Services.Forums
         public async Task<ForumPost?> EditPostAsync(long postId, string authorId, string newContent, CancellationToken ct)
         {
             var p = await _db.ForumPosts.Include(x => x.Topic).FirstAsync(x => x.Id == postId, ct);
+
             if (p.AuthorId != authorId) return null;
             if (p.IsDeleted || p.Topic.IsLocked) return null;
 
-            // ✅ ВЕЧЕ НЕ цензурираме при запис!
             newContent = (newContent ?? string.Empty).Trim();
 
-            // оригинал
             p.RawContent = newContent.Trim();
-
-            // legacy
             p.Content = newContent.Trim();
-
             p.EditedUtc = DateTime.UtcNow;
-
-            // ъпдейтни „последно“ – по изискване да се мести при редакция
             p.Topic.LastPostUtc = p.EditedUtc;
 
             await _db.SaveChangesAsync(ct);
@@ -223,10 +203,10 @@ namespace PlugGo.Services.Forums
 
             p.IsDeleted = true;
 
-            // НЕ трием attachments отделно – остават в базата, но постът е IsDeleted = true.
-            // (ако искаш hard-delete на attachments, може да ги Remove() тук)
+            // Първо записваме изтриването, за да не участва този пост
+            // в следващите заявки за remaining/posts count/last post.
+            await _db.SaveChangesAsync(ct);
 
-            // пресметни броя и последното време след изтриването
             var topicId = p.TopicId;
 
             var remaining = _db.ForumPosts
@@ -239,7 +219,7 @@ namespace PlugGo.Services.Forums
                 .Select(x => (DateTime?)(x.EditedUtc ?? x.CreatedUtc))
                 .FirstOrDefaultAsync(ct);
 
-            p.Topic.LastPostUtc = last; // може и да стане null, ако няма постове
+            p.Topic.LastPostUtc = last;
 
             await _db.SaveChangesAsync(ct);
         }
@@ -247,6 +227,7 @@ namespace PlugGo.Services.Forums
         public async Task<bool> IsUserBannedAsync(string userId, CancellationToken ct)
         {
             var now = DateTime.UtcNow;
+
             return await _db.ForumBans.AnyAsync(b =>
                 b.UserId == userId &&
                 !b.IsRevoked &&
@@ -258,7 +239,6 @@ namespace PlugGo.Services.Forums
         {
             var now = DateTime.UtcNow;
 
-            // Ако искаме таймаут, но има активен пермабан -> грешка.
             if (expiresUtc != null)
             {
                 var hasActivePermanent = await _db.ForumBans.AnyAsync(b =>
@@ -270,7 +250,6 @@ namespace PlugGo.Services.Forums
                     throw new InvalidOperationException("Потребителят има активен пермабан и не може да получи таймаут.");
             }
 
-            // Ако това е пермабан – ревокираме всички други активни банове за потребителя.
             if (expiresUtc == null)
             {
                 var activeForUser = await _db.ForumBans
@@ -300,6 +279,7 @@ namespace PlugGo.Services.Forums
         {
             var b = await _db.ForumBans.FindAsync(new object?[] { banId }, ct)
                     ?? throw new KeyNotFoundException($"Ban {banId} not found");
+
             b.IsRevoked = true;
             await _db.SaveChangesAsync(ct);
         }
